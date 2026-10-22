@@ -1,0 +1,3 @@
+# Ferramentas necessárias somente para gerar o executável Windows.
+-r requirements.txt
+PyInstaller==6.21.0

@@ -74,8 +74,8 @@ Ao abrir uma área ou trocar uma aba interna, a tabela visível recebe o foco au
 
 1. Em **Listagens**, crie uma listagem com nome e data de referência.
 2. Abra a listagem e importe o relatório de inadimplentes (`.xlsx`) ou adicione clientes já cadastrados.
-3. Na **Central de pagamentos**, selecione a planilha nomeada no formato `ddmmaaaa.xlsx`.
-4. A data é identificada pelo nome do arquivo e o cruzamento ocorre automaticamente com todas as listagens em aberto.
+3. Em **Pagamentos**, use **Importar** para uma planilha diária com nome no formato `ddmmaaaa.xlsx`. Para um relatório consolidado, use **Importar por período**, informe a data inicial e a final e escolha o arquivo `.xlsx`.
+4. Confira a data ou o período na prévia e confirme a importação. O cruzamento usa as listagens em aberto e, no caso do relatório consolidado, associa cada detecção ao lote e ao intervalo informado. O período aparece na conferência e no **Histórico de importações**.
 5. Confira cada ocorrência por listagem e classifique como pagamento parcial, total ou não realizado. Pagamentos totais são movidos para a aba **Pagos** da respectiva listagem.
 
 ## Fluxos de trabalho

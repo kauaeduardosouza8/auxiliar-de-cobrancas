@@ -22,7 +22,7 @@ Item {
     property int codeWidth: backend.larguraColuna("pagamentos_codigo", 95)
     property int cityWidth: backend.larguraColuna("pagamentos_cidade", 125)
     property int refWidth: backend.larguraColuna("pagamentos_listagem", 145)
-    property int dateWidth: backend.larguraColuna("pagamentos_data", 120)
+    property int dateWidth: backend.larguraColuna("pagamentos_data", 155)
     property int openListingsWidth: backend.larguraColuna("pagamentos_listagens_abertas", 285)
     property real nameWidth: backend.larguraColuna("pagamentos_nome", 250)
     readonly property color corRecenteInicial: backend.temaEscuro ? "#172E29" : "#F4FBF8"
@@ -51,7 +51,7 @@ Item {
             TableHeaderCell { label: "CIDADE"; settingsKey: "pagamentos_cidade"; columnWidth: root.column(root.cityWidth); sorted: root.ordem==="cidade"; ascending: root.ascendente; onResized: value=>root.cityWidth=value; onSortRequested: root.trocarOrdem("cidade") }
             TableHeaderCell { label: root.correctionMode ? "LISTAGEM MARCADA" : "LISTAGEM"; settingsKey: "pagamentos_listagem"; columnWidth: root.column(root.refWidth); sorted: root.ordem==="listagemGrupo"; ascending: root.ascendente; onResized: value=>root.refWidth=value; onSortRequested: root.trocarOrdem("listagemGrupo") }
             TableHeaderCell { visible: root.showOpenListings; label: "LISTAGENS EM ABERTO"; settingsKey: "pagamentos_listagens_abertas"; columnWidth: root.column(root.openListingsWidth); sortable: false; onResized: value=>root.openListingsWidth=value }
-            TableHeaderCell { label: "LOCALIZADO EM"; settingsKey: "pagamentos_data"; columnWidth: root.column(root.dateWidth); sorted: root.ordem==="detectadoIso"; ascending: root.ascendente; onResized: value=>root.dateWidth=value; onSortRequested: root.trocarOrdem("detectadoIso") }
+            TableHeaderCell { label: "DATA OU PERÍODO"; settingsKey: "pagamentos_data"; columnWidth: root.column(root.dateWidth); sorted: root.ordem==="detectadoIso"; ascending: root.ascendente; onResized: value=>root.dateWidth=value; onSortRequested: root.trocarOrdem("detectadoIso") }
         }
         ListView {
             id: list
@@ -99,6 +99,8 @@ Item {
                 ToolTip.visible: hover.containsMouse
                 ToolTip.delay: 650
                 ToolTip.text: "Listagem com " + idadeListagemDias + " dia" + (idadeListagemDias === 1 ? "" : "s") + " de idade"
+                    + (modelData.periodo ? "\nPeríodo do relatório: " + modelData.periodo : "")
+                    + (modelData.arquivoPeriodo ? "\nArquivo: " + modelData.arquivoPeriodo : "")
                     + (root.correctionMode && modelData.ajusteAte ? "\nAjuste manual disponível até " + modelData.ajusteAte : "")
                 Row {
                     anchors.fill: parent; anchors.leftMargin: root.margin; anchors.rightMargin: root.margin; spacing: root.gap
@@ -116,7 +118,7 @@ Item {
                         ToolTip.text: modelData.listagensAbertasDescricao
                         HoverHandler { id: openListingsHover }
                     }
-                    Text { width: root.column(root.dateWidth); anchors.verticalCenter: parent.verticalCenter; text: modelData.detectadoEm; color: backend.cores.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
+                    Text { width: root.column(root.dateWidth); anchors.verticalCenter: parent.verticalCenter; text: modelData.periodo || modelData.detectadoEm; color: backend.cores.accent; font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 }
                 MouseArea {
                     id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

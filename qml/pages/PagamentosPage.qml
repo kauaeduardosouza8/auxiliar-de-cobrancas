@@ -16,8 +16,8 @@ Item {
     property var liberacaoPendente: ({})
     property int importacaoSelecionada: 0
     property string arquivoSelecionado: ""
-    readonly property bool dialogoAberto: confirmarPagamento.visible || confirmarExclusao.visible || confirmarImportacao.visible || confirmarRetiradaSpc.visible || confirmarLiberacao.visible
-    readonly property int larguraDataHistorico: width < 760 ? 84 : 120
+    readonly property bool dialogoAberto: selecionarPeriodo.visible || confirmarPagamento.visible || confirmarExclusao.visible || confirmarImportacao.visible || confirmarRetiradaSpc.visible || confirmarLiberacao.visible
+    readonly property int larguraDataHistorico: width < 760 ? 135 : 165
     readonly property int larguraRegistrosHistorico: width < 760 ? 80 : 120
     readonly property int larguraFalhasHistorico: width < 760 ? 130 : 210
     onAbaChanged: Qt.callLater(root.focarConteudoAtual)
@@ -40,7 +40,16 @@ Item {
                 color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
                 Text { anchors.fill: parent; anchors.margins: 12; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: backend.pagamentosPendentes.length + " aguardando  ·  " + backend.pagamentosEspeciais.length + " especiais  ·  " + backend.pagamentosClassificados.length + " classificados  ·  " + backend.importacoesPagamentos.length + " arquivos"; color: backend.cores.muted; font.pixelSize: 12 }
             }
-            ModernButton { text: "Importar"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"; onClicked: seletorArquivo.open(); ToolTip.visible: hovered; ToolTip.text: "Importar planilha de pagamentos" }
+            ModernButton {
+                objectName: "importarPagamentosPorPeriodoButton"
+                text: "Importar por período"
+                onClicked: selecionarPeriodo.open()
+            }
+            ModernButton {
+                text: "Importar"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"
+                onClicked: { seletorArquivo.inicio = ""; seletorArquivo.fim = ""; seletorArquivo.open() }
+                ToolTip.visible: hovered; ToolTip.text: "Importar planilha com a data no nome do arquivo"
+            }
         }
 
         GridLayout {
@@ -105,7 +114,7 @@ Item {
                         anchors.fill: parent; spacing: 8
                         Row {
                             Layout.fillWidth: true; Layout.leftMargin: 12; height: 34; spacing: 8
-                            Text { width: root.larguraDataHistorico; text: "DATA"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
+                            Text { width: root.larguraDataHistorico; text: "DATA OU PERÍODO"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
                             Text { width: Math.max(120,historico.width-root.larguraDataHistorico-root.larguraRegistrosHistorico-root.larguraFalhasHistorico-36); text: "ARQUIVO"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
                             Text { width: root.larguraRegistrosHistorico; text: "REGISTROS"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
                             Text { width: root.larguraFalhasHistorico; text: "SEM CORRESPONDÊNCIA"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
@@ -183,7 +192,83 @@ Item {
         }
     }
 
-    FileDialog { id: seletorArquivo; title: "Selecionar lista de pagamentos"; nameFilters: ["Planilhas Excel (*.xlsx)"]; onAccepted: backend.prepararImportacaoPagamento(selectedFile.toString()) }
+    FileDialog {
+        id: seletorArquivo
+        objectName: "seletorArquivoPagamentos"
+        property string inicio: ""
+        property string fim: ""
+        title: "Selecionar lista de pagamentos"
+        nameFilters: ["Planilhas Excel (*.xlsx)"]
+        onAccepted: {
+            if (inicio) backend.prepararImportacaoPagamento(selectedFile.toString(), inicio, fim)
+            else backend.prepararImportacaoPagamento(selectedFile.toString())
+        }
+    }
+
+    ResponsiveDialog {
+        id: selecionarPeriodo
+        objectName: "periodoImportacaoPagamentoDialog"
+        title: "Importar pagamentos por período"
+        preferredWidth: 450
+        onOpened: {
+            inicioPeriodo.clear()
+            fimPeriodo.clear()
+            erroPeriodo.text = ""
+            inicioPeriodo.forceActiveFocus()
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: "Informe as datas inicial e final do relatório de pagamentos."
+                wrapMode: Text.WordWrap; color: backend.cores.text; font.pixelSize: 12
+            }
+            Text { text: "Data inicial"; color: backend.cores.text; font.pixelSize: 12 }
+            TextField {
+                id: inicioPeriodo
+                objectName: "inicioPeriodoImportacaoPagamento"
+                Layout.fillWidth: true
+                placeholderText: "dd/mm/aaaa"
+                onTextChanged: erroPeriodo.text = ""
+            }
+            Text { text: "Data final"; color: backend.cores.text; font.pixelSize: 12 }
+            TextField {
+                id: fimPeriodo
+                objectName: "fimPeriodoImportacaoPagamento"
+                Layout.fillWidth: true
+                placeholderText: "dd/mm/aaaa"
+                onTextChanged: erroPeriodo.text = ""
+            }
+            Text {
+                id: erroPeriodo
+                objectName: "erroPeriodoImportacaoPagamento"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                wrapMode: Text.WordWrap; color: backend.cores.danger; font.pixelSize: 12
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                ModernButton { text: "Cancelar"; onClicked: selecionarPeriodo.reject() }
+                ModernButton {
+                    objectName: "escolherPlanilhaPorPeriodoButton"
+                    text: "Escolher planilha"
+                    fillColor: backend.cores.accent; borderColor: backend.cores.accent
+                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                    onClicked: selecionarPeriodo.escolherArquivo()
+                }
+            }
+        }
+
+        function escolherArquivo() {
+            erroPeriodo.text = backend.erroPeriodoImportacaoPagamento(inicioPeriodo.text, fimPeriodo.text)
+            if (erroPeriodo.text) return
+            seletorArquivo.inicio = inicioPeriodo.text
+            seletorArquivo.fim = fimPeriodo.text
+            selecionarPeriodo.accept()
+            Qt.callLater(function() { seletorArquivo.open() })
+        }
+    }
 
     ResponsiveDialog {
         id: confirmarPagamento; objectName: "paymentClassificationDialog"; preferredWidth: 460
@@ -265,22 +350,33 @@ Item {
     }
 
     ResponsiveDialog {
-        id: confirmarImportacao; preferredWidth: 510; title: "Prévia da importação"
+        id: confirmarImportacao; objectName: "confirmarImportacaoPagamentoDialog"; preferredWidth: 510; title: "Prévia da importação"
         contentItem: Column { spacing: 10
-            Text { width: parent.width; text: "Arquivo: " + (backend.previewImportacao.arquivo || "") + "\nData identificada: " + (backend.previewImportacao.data || "") + "\nRegistros: " + (backend.previewImportacao.quantidade || 0); color: backend.cores.text; wrapMode: Text.WordWrap; font.pixelSize: 12 }
+            Text {
+                width: parent.width
+                text: "Arquivo: " + (backend.previewImportacao.arquivo || "")
+                    + (backend.previewImportacao.periodo ? "\nPeríodo informado: " + backend.previewImportacao.periodo
+                        : "\nData identificada: " + (backend.previewImportacao.data || ""))
+                    + "\nRegistros: " + (backend.previewImportacao.quantidade || 0)
+                color: backend.cores.text; wrapMode: Text.WordWrap; font.pixelSize: 12
+            }
             Rectangle { width: parent.width; height: Math.min(150,amostra.implicitHeight+20); radius: 9; color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border
                 Text { id: amostra; anchors.fill: parent; anchors.margins: 10; text: backend.previewImportacao.amostra || ""; color: backend.cores.muted; wrapMode: Text.WordWrap; font.pixelSize: 11 }
             }
         }
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: backend.confirmarImportacaoPagamento()
+        onRejected: backend.cancelarImportacaoPagamento()
     }
 
     Connections {
         target: backend
         function onImportacaoPreparadaAlterada() { if (Object.keys(backend.previewImportacao).length) confirmarImportacao.open() }
     }
-    DialogEnterHandler { dialogs: [confirmarPagamento, confirmarExclusao, confirmarImportacao, confirmarRetiradaSpc, confirmarLiberacao] }
+    DialogEnterHandler {
+        dialogs: [selecionarPeriodo, confirmarPagamento, confirmarExclusao, confirmarImportacao, confirmarRetiradaSpc, confirmarLiberacao]
+        actions: [function() { selecionarPeriodo.escolherArquivo() }]
+    }
     Shortcut { sequence: "Alt+Left"; enabled: root.visible && !backend.centralAberta && !root.dialogoAberto; onActivated: root.aba = (root.aba + 4) % 5 }
     Shortcut { sequence: "Alt+Right"; enabled: root.visible && !backend.centralAberta && !root.dialogoAberto; onActivated: root.aba = (root.aba + 1) % 5 }
 

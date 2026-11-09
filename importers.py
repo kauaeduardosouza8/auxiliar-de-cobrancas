@@ -1,6 +1,6 @@
 """Leitor único para os dois relatórios Excel exportados pelo ERP."""
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 import re
 import unicodedata
@@ -215,13 +215,30 @@ def data_pagamento_do_arquivo(caminho):
         raise ErroPlanilha("A data informada no nome do arquivo de pagamentos é inválida.") from exc
 
 
-def importar_pagamentos(banco, caminho):
+def validar_periodo_pagamentos(inicio, fim):
+    datas = []
+    for valor, campo in ((inicio, "inicial"), (fim, "final")):
+        try:
+            valor = valor.strip()
+            data = datetime.strptime(valor, "%d/%m/%Y").date() if "/" in valor else date.fromisoformat(valor)
+        except (AttributeError, ValueError) as exc:
+            raise ErroPlanilha(f"Informe uma data {campo} válida no formato dd/mm/aaaa.") from exc
+        datas.append(data)
+    if datas[0] > datas[1]:
+        raise ErroPlanilha("A data inicial deve ser igual ou anterior à data final.")
+    return datas[0].isoformat(), datas[1].isoformat()
+
+
+def importar_pagamentos(banco, caminho, *, periodo=None):
     origem = Path(caminho).name
-    data_pagamento = data_pagamento_do_arquivo(caminho)
+    if periodo is None:
+        inicio_periodo, data_pagamento = None, data_pagamento_do_arquivo(caminho)
+    else:
+        inicio_periodo, data_pagamento = validar_periodo_pagamentos(*periodo)
     itens = list(ler_planilha(caminho))
     resumo = ResumoImportacao(total_linhas=len(itens))
     with banco.conexao() as con:
-        importacao_id = banco.criar_importacao(data_pagamento, origem, _con=con)
+        importacao_id = banco.criar_importacao(data_pagamento, origem, _con=con, inicio_periodo=inicio_periodo)
         for item in itens:
             if not item["codigo"]:
                 resumo.ignorados_sem_codigo += 1

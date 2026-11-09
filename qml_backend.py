@@ -13,7 +13,10 @@ from urllib.parse import quote
 from PySide6.QtCore import QObject, Property, QSettings, Signal, Slot, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 
-from importers import data_pagamento_do_arquivo, importar_listagem, importar_pagamentos, ler_planilha
+from importers import (
+    ErroPlanilha, data_pagamento_do_arquivo, importar_listagem, importar_pagamentos,
+    ler_planilha, validar_periodo_pagamentos,
+)
 
 
 class InterfaceBackend(QObject):
@@ -1771,7 +1774,8 @@ class InterfaceBackend(QObject):
                 "confirmadoEm": self._data_hora_br(listagem["confirmado_em"]) if listagem["confirmado_em"] else "Não informada",
             } for listagem in item["listagens"]],
         } for item in self.banco.pagamentos_totais()]
-        self._importacoes_pagamentos = [{"id": int(item["id"]), "data": self._data_br(item.get("data_pagamento")),
+        self._importacoes_pagamentos = [{"id": int(item["id"]),
+                                         "data": self._periodo_br(item) or self._data_br(item.get("data_pagamento")),
                                          "arquivo": Path(item.get("origem_importacao") or "").name,
                                          "origem": item.get("origem_importacao") or "",
                                          "quantidade": int(item.get("quantidade") or 0),
@@ -1819,8 +1823,9 @@ class InterfaceBackend(QObject):
                 "listagemNome": nome_listagem, "listagemExibicao": listagem_exibicao,
                 "listagemGrupo": listagem_exibicao, "listagensAbertas": listagens_abertas,
                 "listagensAbertasDescricao": listagens_abertas_descricao,
-                "detectadoEm": self._data_br(item.get("detectado_em")),
+                "detectadoEm": self._data_br((item.get("detectado_em") or "")[:10]),
                 "detectadoIso": item.get("detectado_em") or "", "flagCor": item.get("flag_cor") or "",
+                "periodo": self._periodo_br(item), "arquivoPeriodo": item.get("arquivo_periodo") or "",
                 "flagDescricao": item.get("flag_descricao") or "", "spc": bool(item.get("em_spc")),
                 "negociacao": bool(item.get("em_negociacao")), "cartaEnviada": bool(item.get("em_carta")),
                 "pagamentoDetectado": (item.get("classificacao") or "detectado") == "detectado",
@@ -1906,27 +1911,48 @@ class InterfaceBackend(QObject):
         except Exception as exc:
             self.mensagem.emit("Não foi possível excluir", str(exc), True)
 
+    @Slot(str, str, result=str)
+    def erroPeriodoImportacaoPagamento(self, inicio, fim):
+        try:
+            validar_periodo_pagamentos(inicio, fim)
+        except ErroPlanilha as exc:
+            return str(exc)
+        return ""
+
     @Slot(str)
-    def prepararImportacaoPagamento(self, url):
+    @Slot(str, str, str)
+    def prepararImportacaoPagamento(self, url, inicio=None, fim=None):
         try:
             caminho = QUrl(url).toLocalFile() if str(url).startswith("file:") else str(url)
-            data = data_pagamento_do_arquivo(caminho); itens = list(ler_planilha(caminho))
+            if inicio is None and fim is None:
+                inicio, fim = "", data_pagamento_do_arquivo(caminho)
+            else:
+                inicio, fim = validar_periodo_pagamentos(inicio, fim)
+            itens = list(ler_planilha(caminho))
             self._preview_importacao = {"caminho": caminho, "arquivo": Path(caminho).name,
-                                        "data": self._data_br(data), "quantidade": len(itens),
+                                        "data": self._data_br(fim), "quantidade": len(itens),
+                                        "periodo_inicio": inicio, "periodo_fim": fim,
+                                        "periodo": self._periodo_br({"periodo_inicio": inicio, "periodo_fim": fim}),
                                         "amostra": "\n".join(f'{item.get("codigo") or "—"} — {item.get("nome") or ""}' for item in itens[:6])}
             self.importacaoPreparadaAlterada.emit()
         except Exception as exc:
-            self._preview_importacao = {}; self.importacaoPreparadaAlterada.emit()
+            self.cancelarImportacaoPagamento()
             self.mensagem.emit("Planilha inválida", str(exc), True)
 
     @Slot()
+    def cancelarImportacaoPagamento(self):
+        self._preview_importacao = {}
+        self.importacaoPreparadaAlterada.emit()
+
+    @Slot()
     def confirmarImportacaoPagamento(self):
-        caminho = self._preview_importacao.get("caminho")
+        previa = self._preview_importacao
+        caminho = previa.get("caminho")
         if not caminho:
             return
         try:
-            _importacao_id, resumo = importar_pagamentos(self.banco, caminho)
-            self._preview_importacao = {}; self.importacaoPreparadaAlterada.emit()
+            periodo = (previa["periodo_inicio"], previa["periodo_fim"]) if previa["periodo_inicio"] else None
+            _importacao_id, resumo = importar_pagamentos(self.banco, caminho, periodo=periodo)
             self.atualizarPagamentos(); self.atualizar()
             self.mensagem.emit(
                 "Importação concluída",
@@ -1937,6 +1963,8 @@ class InterfaceBackend(QObject):
             )
         except Exception as exc:
             self.mensagem.emit("Erro na importação", str(exc), True)
+        finally:
+            self.cancelarImportacaoPagamento()
 
     @Slot(int)
     def abrirCentralAcoes(self, vinculo_id):
@@ -2521,6 +2549,12 @@ class InterfaceBackend(QObject):
             except ValueError:
                 pass
         return item.get("ultimo_resultado") or "Sem atualização"
+
+    @staticmethod
+    def _periodo_br(item):
+        if not item.get("periodo_inicio"):
+            return ""
+        return f'{InterfaceBackend._data_br(item["periodo_inicio"])} a {InterfaceBackend._data_br(item["periodo_fim"])}'
 
     @staticmethod
     def _data_br(valor):

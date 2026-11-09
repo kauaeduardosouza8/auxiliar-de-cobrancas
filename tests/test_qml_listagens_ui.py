@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from openpyxl import Workbook
 
 from database import Banco
 from qml_backend import InterfaceBackend
@@ -131,6 +132,53 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             self._processar_eventos()
             self.assertEqual(self.backend.paginaAtual, 2)
             self.assertEqual(pagina.property("aba"), aba)
+
+    def test_importar_pagamentos_por_periodo_valida_datas_e_grava_apos_previa(self):
+        self.backend.selecionarPagina(2)
+        self._processar_eventos()
+        self.janela.findChild(QObject, "importarPagamentosPorPeriodoButton").click()
+        self._processar_eventos()
+        dialogo = self.janela.findChild(QObject, "periodoImportacaoPagamentoDialog")
+        inicio = dialogo.findChild(QObject, "inicioPeriodoImportacaoPagamento")
+        fim = dialogo.findChild(QObject, "fimPeriodoImportacaoPagamento")
+        erro = dialogo.findChild(QObject, "erroPeriodoImportacaoPagamento")
+        escolher = dialogo.findChild(QObject, "escolherPlanilhaPorPeriodoButton")
+        inicio.setProperty("text", "31/02/2026")
+        fim.setProperty("text", "10/07/2026")
+        escolher.click()
+        self.assertIn("data inicial válida", erro.property("text"))
+        inicio.setProperty("text", "11/07/2026")
+        escolher.click()
+        self.assertTrue(dialogo.property("visible"))
+        self.assertIn("anterior", erro.property("text"))
+
+        arquivo = Path(self.tmp.name) / "Pagamentos da semana.xlsx"
+        wb = Workbook()
+        wb.active.append(["Código", "Nome Cliente"])
+        wb.active.append(["SEL-ABERTO", "CLIENTE ABERTO"])
+        wb.save(arquivo)
+        wb.close()
+        inicio.setProperty("text", "05/07/2026")
+        escolher.click()
+        QTest.qWait(250)
+        self.assertFalse(dialogo.property("visible"))
+        seletor = self.janela.findChild(QObject, "seletorArquivoPagamentos")
+        # Simula a seleção do arquivo sem depender do diálogo nativo em modo offscreen.
+        QMetaObject.invokeMethod(seletor, "reject")
+        self.assertTrue(seletor.setProperty("selectedFile", QUrl.fromLocalFile(str(arquivo))))
+        self.assertTrue(QMetaObject.invokeMethod(seletor, "accepted"))
+        self._processar_eventos()
+        previa = self.janela.findChild(QObject, "confirmarImportacaoPagamentoDialog")
+        self.assertTrue(previa.property("visible"), (
+            seletor.property("selectedFile"), self.mensagens_backend,
+            [aviso.toString() for aviso in self.qml_warnings],
+        ))
+        self.assertEqual(self.backend.previewImportacao["periodo"], "05/07/2026 a 10/07/2026")
+        self.assertEqual(self.backend.importacoesPagamentos, [])
+        QMetaObject.invokeMethod(previa, "accept")
+        self._processar_eventos()
+        self.assertEqual(self.backend.importacoesPagamentos[0]["data"], "05/07/2026 a 10/07/2026")
+        self.assertEqual(self.backend.pagamentosPendentes[0]["vinculoId"], self.vinculo_aberto)
 
     def test_troca_de_abas_e_filtros_mantem_uma_linha_valida_selecionada(self):
         self.assertIsNotNone(self.pagina)

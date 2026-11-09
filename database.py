@@ -361,6 +361,18 @@ class Banco:
                 FOREIGN KEY(vinculo_id) REFERENCES listagem_clientes(id) ON DELETE CASCADE,
                 FOREIGN KEY(cliente_id) REFERENCES clientes(id)
             );
+            CREATE TABLE IF NOT EXISTS periodos_importacoes_pagamentos (
+                id INTEGER PRIMARY KEY,
+                importacao_id INTEGER UNIQUE REFERENCES importacoes_pagamentos(id) ON DELETE SET NULL,
+                inicio TEXT NOT NULL, fim TEXT NOT NULL CHECK(inicio<=fim),
+                detectado_em TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE IF NOT EXISTS origens_pagamentos_periodo (
+                pagamento_id INTEGER PRIMARY KEY REFERENCES historico_pagamentos(id) ON DELETE CASCADE,
+                periodo_id INTEGER NOT NULL REFERENCES periodos_importacoes_pagamentos(id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_origens_pagamentos_periodo
+                ON origens_pagamentos_periodo(periodo_id);
             CREATE TABLE IF NOT EXISTS cobrancas_enviadas (
                 id INTEGER PRIMARY KEY, vinculo_id INTEGER NOT NULL,
                 cliente_id INTEGER NOT NULL, listagem_id INTEGER NOT NULL,
@@ -2114,14 +2126,29 @@ class Banco:
         with self.conexao() as con:
             con.execute("INSERT INTO motivos_exclusao(nome) VALUES (?) ON CONFLICT(nome) DO UPDATE SET ativo=1", (nome.strip(),))
 
-    def criar_importacao(self, data_pagamento, origem, _con=None):
+    def criar_importacao(self, data_pagamento, origem, _con=None, *, inicio_periodo=None):
         with (nullcontext(_con) if _con is not None else self.conexao()) as con:
-            existente=con.execute("""SELECT 1 FROM importacoes_pagamentos
-                WHERE data_pagamento=? AND origem_importacao=? LIMIT 1""",(data_pagamento,origem)).fetchone()
-            if existente:raise ValueError("Este arquivo de pagamentos já foi importado.")
+            if not con.in_transaction:
+                con.execute("BEGIN IMMEDIATE")
+            existente = con.execute("""SELECT 1 FROM importacoes_pagamentos i
+                LEFT JOIN periodos_importacoes_pagamentos pp ON pp.importacao_id=i.id
+                WHERE i.data_pagamento=? AND i.origem_importacao=? AND pp.inicio IS ? LIMIT 1""",
+                (data_pagamento, origem, inicio_periodo)).fetchone()
+            if existente:
+                raise ValueError("Este arquivo de pagamentos já foi importado.")
+            momento = datetime.now().isoformat(timespec="microseconds" if inicio_periodo else "seconds")
             cur = con.execute("INSERT INTO importacoes_pagamentos(data_pagamento,origem_importacao,data_importacao) VALUES (?,?,?)",
-                              (data_pagamento, origem, datetime.now().isoformat(timespec="seconds")))
-            return cur.lastrowid
+                              (data_pagamento, origem, momento))
+            importacao_id = cur.lastrowid
+            if inicio_periodo:
+                con.execute("""INSERT INTO periodos_importacoes_pagamentos(importacao_id,inicio,fim,detectado_em)
+                    VALUES (?,?,?,?)""", (importacao_id, inicio_periodo, data_pagamento, momento))
+            return importacao_id
+
+    def periodo_importacao_pagamentos(self, importacao_id, _con=None):
+        with (nullcontext(_con) if _con is not None else self.conexao()) as con:
+            return con.execute("SELECT * FROM periodos_importacoes_pagamentos WHERE importacao_id=?",
+                               (importacao_id,)).fetchone()
 
     def registrar_pagamento(self, importacao_id, codigo, data_pagamento, origem, nome="", cpf="", telefone="", cidade="", _con=None):
         with (nullcontext(_con) if _con is not None else self.conexao()) as con:
@@ -2132,21 +2159,27 @@ class Banco:
 
     def listar_importacoes(self):
         with self.conexao() as con:
-            return self._linhas(con.execute("""SELECT i.*,COUNT(p.id) quantidade,
-                SUM(CASE WHEN p.cliente_id IS NULL THEN 1 ELSE 0 END) sem_correspondencia
+            return self._linhas(con.execute("""SELECT i.*,pp.inicio periodo_inicio,pp.fim periodo_fim,COUNT(p.id) quantidade,
+                COUNT(p.id)-COUNT(p.cliente_id) sem_correspondencia
                 FROM importacoes_pagamentos i LEFT JOIN pagamentos_importados p ON p.importacao_id=i.id
+                LEFT JOIN periodos_importacoes_pagamentos pp ON pp.importacao_id=i.id
                 GROUP BY i.id ORDER BY i.data_pagamento DESC,i.id DESC"""))
 
     def excluir_importacao_pagamentos(self, importacao_id):
         """Remove um lote e limpa detecções que não tenham outra importação como origem."""
         self._backup_antes_alteracao_destrutiva()
         with self.conexao() as con:
+            con.execute("BEGIN IMMEDIATE")
             importacao = con.execute("""SELECT i.id,i.data_pagamento,i.origem_importacao,
                 COUNT(p.id) quantidade FROM importacoes_pagamentos i
                 LEFT JOIN pagamentos_importados p ON p.importacao_id=i.id
                 WHERE i.id=? GROUP BY i.id""", (importacao_id,)).fetchone()
             if not importacao:
                 return None
+            periodo = self.periodo_importacao_pagamentos(importacao_id, _con=con)
+            if periodo:
+                self._excluir_importacao_por_periodo(con, importacao_id, periodo["id"])
+                return dict(importacao)
             afetados = con.execute("""SELECT DISTINCT cliente_id,data_pagamento
                 FROM pagamentos_importados WHERE importacao_id=? AND cliente_id IS NOT NULL""",
                 (importacao_id,)).fetchall()
@@ -2161,8 +2194,9 @@ class Banco:
             con.execute("DELETE FROM importacoes_pagamentos WHERE id=?", (importacao_id,))
             for afetado in afetados:
                 cliente_id, data_pagamento = afetado["cliente_id"], afetado["data_pagamento"]
-                restante = con.execute("""SELECT 1 FROM pagamentos_importados
-                    WHERE cliente_id=? AND data_pagamento=? LIMIT 1""",
+                restante = con.execute("""SELECT 1 FROM pagamentos_importados p
+                    LEFT JOIN periodos_importacoes_pagamentos pp ON pp.importacao_id=p.importacao_id
+                    WHERE p.cliente_id=? AND p.data_pagamento=? AND pp.id IS NULL LIMIT 1""",
                     (cliente_id, data_pagamento)).fetchone()
                 if restante:
                     continue
@@ -2171,7 +2205,8 @@ class Banco:
                 for vinculo in vinculos_afetados[(cliente_id, data_pagamento)]:
                     fallback = con.execute("""SELECT MAX(p.data_pagamento)
                         FROM pagamentos_importados p
-                        WHERE p.cliente_id=? AND NOT EXISTS (
+                        LEFT JOIN periodos_importacoes_pagamentos pp ON pp.importacao_id=p.importacao_id
+                        WHERE p.cliente_id=? AND pp.id IS NULL AND NOT EXISTS (
                             SELECT 1 FROM historico_pagamentos hp
                             WHERE hp.vinculo_id=? AND hp.detectado_em=p.data_pagamento
                               AND hp.classificacao<>'detectado')""",
@@ -2205,7 +2240,7 @@ class Banco:
                     if atual_vinculo:
                         pendente = con.execute("SELECT pagamento_detectado_em FROM listagem_clientes WHERE id=?",
                             (vinculo["id"],)).fetchone()[0]
-                        if pendente:
+                        if pendente and len(pendente) == 10:
                             aviso_fallback = (f"Pagamento encontrado em "
                                 f"{date.fromisoformat(pendente).strftime('%d/%m/%Y')} — conferir na Central de Pagamentos.")
                             if aviso_fallback not in nova:
@@ -2213,6 +2248,21 @@ class Banco:
                     if nova != (vinculo["observacao"] or "").strip():
                         con.execute("UPDATE listagem_clientes SET observacao=? WHERE id=?", (nova, vinculo["id"]))
             return dict(importacao)
+
+    def _excluir_importacao_por_periodo(self, con, importacao_id, periodo_id):
+        pendentes = con.execute("""SELECT hp.id,hp.vinculo_id,hp.detectado_em
+            FROM origens_pagamentos_periodo op JOIN historico_pagamentos hp ON hp.id=op.pagamento_id
+            WHERE op.periodo_id=? AND hp.classificacao='detectado'""", (periodo_id,)).fetchall()
+        con.executemany("DELETE FROM historico_pagamentos WHERE id=?", ((p["id"],) for p in pendentes))
+        for pagamento in pendentes:
+            con.execute("""UPDATE listagem_clientes SET pagamento_detectado_em=(
+                SELECT MAX(hp.detectado_em) FROM historico_pagamentos hp
+                WHERE hp.vinculo_id=listagem_clientes.id AND hp.classificacao='detectado'
+            ) WHERE id=? AND pagamento_detectado_em=?""", (pagamento["vinculo_id"], pagamento["detectado_em"]))
+        con.execute("DELETE FROM importacoes_pagamentos WHERE id=?", (importacao_id,))
+        con.execute("""DELETE FROM periodos_importacoes_pagamentos WHERE id=? AND NOT EXISTS (
+            SELECT 1 FROM origens_pagamentos_periodo WHERE periodo_id=?
+        )""", (periodo_id, periodo_id))
 
     def vinculos_abertos_da_importacao(self, importacao_id, _con=None):
         with (nullcontext(_con) if _con is not None else self.conexao()) as con:
@@ -2271,6 +2321,7 @@ class Banco:
     def pagamentos_pendentes(self):
         with self.conexao() as con:
             registros=self._linhas(con.execute("""SELECT hp.id pagamento_id,hp.detectado_em,
+                    pp.inicio periodo_inicio,pp.fim periodo_fim,ip.origem_importacao arquivo_periodo,
                     lc.id vinculo_id,lc.cliente_id,lc.listagem_id,lc.etapa_cobranca,
                     lc.status,
                     c.codigo_erp,c.nome,c.cidade,c.telefone,c.telefone_2,c.telefone_3,l.nome_listagem,l.data_referencia,
@@ -2290,6 +2341,9 @@ class Banco:
                      WHERE lo.arquivada=0 AND outros.cliente_id=c.id
                        AND outros.etapa_cobranca='carta_enviada') em_carta
                 FROM historico_pagamentos hp
+                LEFT JOIN origens_pagamentos_periodo op ON op.pagamento_id=hp.id
+                LEFT JOIN periodos_importacoes_pagamentos pp ON pp.id=op.periodo_id
+                LEFT JOIN importacoes_pagamentos ip ON ip.id=pp.importacao_id
                 JOIN listagem_clientes lc ON lc.id=hp.vinculo_id
                 JOIN clientes c ON c.id=hp.cliente_id
                 JOIN listagens l ON l.id=hp.listagem_id
@@ -2320,6 +2374,7 @@ class Banco:
         with self.conexao() as con:
             registros=self._linhas(con.execute("""SELECT hp.id pagamento_id,hp.detectado_em,
                     hp.classificacao,hp.analisado_em,
+                    pp.inicio periodo_inicio,pp.fim periodo_fim,ip.origem_importacao arquivo_periodo,
                     lc.id vinculo_id,lc.cliente_id,lc.listagem_id,lc.etapa_cobranca,lc.status,
                     c.codigo_erp,c.nome,c.cidade,c.telefone,c.telefone_2,c.telefone_3,l.nome_listagem,l.data_referencia,
                     EXISTS(SELECT 1 FROM listagem_clientes outros
@@ -2337,12 +2392,15 @@ class Banco:
                     (SELECT MAX(hr.alterado_em) FROM historico_reclassificacoes_pagamento hr
                      WHERE hr.pagamento_id=hp.id) alterado_manualmente_em
                 FROM historico_pagamentos hp
+                LEFT JOIN origens_pagamentos_periodo op ON op.pagamento_id=hp.id
+                LEFT JOIN periodos_importacoes_pagamentos pp ON pp.id=op.periodo_id
+                LEFT JOIN importacoes_pagamentos ip ON ip.id=pp.importacao_id
                 JOIN listagem_clientes lc ON lc.id=hp.vinculo_id
                 JOIN clientes c ON c.id=hp.cliente_id
                 JOIN listagens l ON l.id=hp.listagem_id
                 WHERE hp.classificacao IN ('parcial','total')
                   AND (l.arquivada=0 OR lc.etapa_cobranca='negociacao')
-                  AND COALESCE(hp.analisado_em,hp.detectado_em||'T00:00:00')>=?
+                  AND COALESCE(hp.analisado_em,strftime('%Y-%m-%dT%H:%M:%S',hp.detectado_em))>=?
                 ORDER BY COALESCE(
                             (SELECT MAX(hr.alterado_em)
                              FROM historico_reclassificacoes_pagamento hr
@@ -2350,7 +2408,7 @@ class Banco:
                             hp.analisado_em,hp.detectado_em) DESC,
                          l.data_referencia DESC,l.id DESC,c.nome""", (limite_inicial,)))
             for registro in registros:
-                inicio = registro.get("analisado_em") or f'{registro["detectado_em"]}T00:00:00'
+                inicio = registro.get("analisado_em") or registro["detectado_em"]
                 registro["ajuste_ate"] = (
                     datetime.fromisoformat(inicio)
                     + timedelta(days=self.PRAZO_CORRECAO_PAGAMENTO_DIAS)
@@ -2450,7 +2508,7 @@ class Banco:
                 novo = f"{atual}\n{texto}".strip()
                 con.execute("UPDATE listagem_clientes SET observacao=? WHERE id=?", (novo, vinculo_id))
 
-    def registrar_pagamento_detectado(self, vinculo_id, data_pagamento, _con=None):
+    def registrar_pagamento_detectado(self, vinculo_id, data_pagamento, _con=None, *, periodo_id=None):
         with (nullcontext(_con) if _con is not None else self.conexao()) as con:
             vinculo=con.execute("SELECT cliente_id,listagem_id FROM listagem_clientes WHERE id=?",(vinculo_id,)).fetchone()
             if not vinculo:return False
@@ -2461,6 +2519,9 @@ class Banco:
             pendente=con.execute("""SELECT 1 FROM historico_pagamentos WHERE vinculo_id=?
                 AND detectado_em=? AND classificacao='detectado'""",(vinculo_id,data_pagamento)).fetchone()
             if not pendente:return False
+            if periodo_id is not None:
+                con.execute("INSERT INTO origens_pagamentos_periodo(pagamento_id,periodo_id) VALUES (?,?)",
+                            (cur.lastrowid, periodo_id))
             con.execute("""UPDATE listagem_clientes SET pagamento_detectado_em=CASE
                 WHEN pagamento_detectado_em IS NULL OR pagamento_detectado_em<? THEN ?
                 ELSE pagamento_detectado_em END WHERE id=?""",
@@ -2513,7 +2574,7 @@ class Banco:
             if not pagamento:return False
             anterior=pagamento["classificacao"]
             if anterior==classificacao:return True
-            inicio_texto = pagamento["analisado_em"] or f'{pagamento["detectado_em"]}T00:00:00'
+            inicio_texto = pagamento["analisado_em"] or pagamento["detectado_em"]
             if agora > datetime.fromisoformat(inicio_texto) + timedelta(
                 days=self.PRAZO_CORRECAO_PAGAMENTO_DIAS
             ):
@@ -2601,13 +2662,16 @@ class Banco:
                 FROM negociacoes n
                 LEFT JOIN listagens l ON l.id=n.listagem_id
                 WHERE n.cliente_id=?
-            UNION ALL SELECT COALESCE(hp.analisado_em,hp.detectado_em||'T00:00:00'),'Pagamento',
+            UNION ALL SELECT COALESCE(hp.analisado_em,strftime('%Y-%m-%dT%H:%M:%S',hp.detectado_em)),'Pagamento',
                 CASE hp.classificacao WHEN 'total' THEN 'Pagamento total confirmado'
                     WHEN 'parcial' THEN 'Pagamento parcial confirmado'
                     WHEN 'nao_realizado' THEN 'Pagamento classificado como não realizado'
-                    ELSE 'Pagamento detectado' END,
+                    ELSE 'Pagamento detectado' END || COALESCE(' no período de ' ||
+                        strftime('%d/%m/%Y',pp.inicio) || ' a ' || strftime('%d/%m/%Y',pp.fim),''),
                 COALESCE(l.nome_listagem,''), 0
                 FROM historico_pagamentos hp
+                LEFT JOIN origens_pagamentos_periodo op ON op.pagamento_id=hp.id
+                LEFT JOIN periodos_importacoes_pagamentos pp ON pp.id=op.periodo_id
                 LEFT JOIN listagens l ON l.id=hp.listagem_id
                 WHERE hp.cliente_id=?
             UNION ALL SELECT hr.alterado_em,'Correção manual',
@@ -2783,7 +2847,7 @@ class Banco:
               JOIN clientes c ON c.id=n.cliente_id JOIN listagens l ON l.id=n.listagem_id
              WHERE substr(n.atualizado_em,1,10)=?
             UNION ALL
-            SELECT COALESCE(hp.analisado_em,hp.detectado_em||'T00:00:00'),'Pagamento',
+            SELECT COALESCE(hp.analisado_em,strftime('%Y-%m-%dT%H:%M:%S',hp.detectado_em)),'Pagamento',
                    CASE hp.classificacao WHEN 'total' THEN 'Pagamento total confirmado'
                        WHEN 'parcial' THEN 'Pagamento parcial confirmado'
                        WHEN 'nao_realizado' THEN 'Pagamento classificado como não realizado'

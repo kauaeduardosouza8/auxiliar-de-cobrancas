@@ -359,6 +359,45 @@ class InterfaceBackendTest(unittest.TestCase):
         with self.banco.conexao() as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM pagamentos_importados").fetchone()[0], 0)
 
+    def test_importacoes_por_periodo_preservam_origem_e_classificacao_com_mesma_data_final(self):
+        cliente = self.banco.salvar_cliente("PAG-PERIODO", "CLIENTE DO RELATÓRIO")
+        listagem = self.banco.criar_listagem("Cobrança em aberto", "2026-07-01")
+        self.banco.adicionar_cliente_listagem(listagem, cliente)
+        arquivo_diario = Path(self.tmp.name) / "31072026.xlsx"
+        arquivo = Path(self.tmp.name) / "relatório consolidado.xlsx"
+        wb = Workbook()
+        wb.active.append(["Código", "Nome Cliente"])
+        wb.active.append(["PAG-PERIODO", "CLIENTE DO RELATÓRIO"])
+        wb.active.append(["SEM-CADASTRO", "CLIENTE NÃO CADASTRADO"])
+        wb.save(arquivo_diario)
+        wb.save(arquivo)
+        wb.close()
+
+        diario, _ = importar_pagamentos(self.banco, arquivo_diario)
+        primeiro, resumo = importar_pagamentos(self.banco, arquivo, periodo=("01/07/2026", "31/07/2026"))
+        segundo, _ = importar_pagamentos(self.banco, arquivo, periodo=("15/07/2026", "31/07/2026"))
+        with self.assertRaisesRegex(ValueError, "já foi importado"):
+            importar_pagamentos(self.banco, arquivo, periodo=("2026-07-15", "2026-07-31"))
+        self.assertEqual((resumo.importados, resumo.sem_correspondencia, resumo.correlacoes), (2, 1, 1))
+        self.assertEqual(len(self.banco.listar_importacoes()), 3)
+
+        self.banco.excluir_importacao_pagamentos(diario)
+        self.backend.atualizarPagamentos()
+        self.assertEqual(self.backend.pagamentosPendentes[0]["periodo"], "15/07/2026 a 31/07/2026")
+        self.banco.excluir_importacao_pagamentos(segundo)
+        self.backend.atualizarPagamentos()
+        item = self.backend.pagamentosPendentes[0]
+        self.assertEqual(item["periodo"], "01/07/2026 a 31/07/2026")
+        self.assertEqual(item["arquivoPeriodo"], arquivo.name)
+        self.assertTrue(self.banco.classificar_pagamento_central(item["pagamentoId"], "parcial"))
+
+        self.banco.excluir_importacao_pagamentos(primeiro)
+        self.backend.atualizarPagamentos()
+        self.assertEqual(self.backend.importacoesPagamentos, [])
+        self.assertEqual(self.backend.pagamentosPendentes, [])
+        self.assertEqual(self.backend.pagamentosClassificados[0]["periodo"], item["periodo"])
+        self.assertTrue(any(item["periodo"] in evento["descricao"] for evento in self.banco.linha_tempo(cliente)))
+
     def test_importacoes_preservam_cadastro_existente_mesmo_com_dados_divergentes(self):
         cliente = self.banco.salvar_cliente(
             "PRESERVA-1", "NOME CORRETO", "CPF-CORRETO", "11911112222", "Cidade Exemplo"

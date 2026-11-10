@@ -40,6 +40,7 @@ não abre o WhatsApp e não exige que o cliente tenha telefone cadastrado.
 ## Personalização visual
 
 O botão **Aparência** no rodapé da navegação permite alternar entre os modos claro e escuro, escolher livremente a cor de destaque e definir a densidade compacta, padrão ou ampla das listagens. Todas as escolhas ficam salvas.
+Em **Aparência → Reordenar abas**, selecione uma aba, use **Subir** ou **Descer** e clique em **Salvar**. Para voltar à sequência original, use **Restaurar padrão** e salve.
 As cores dos textos são adaptadas ao tema para manter o contraste em painéis, campos, seleções e botões.
 
 Os ícones da navegação usam desenhos vetoriais simples, tamanho e cor padronizados. Quando o menu está recolhido, os ícones permanecem centralizados e exibem tooltips. Os botões da interface possuem transição suave de hover.
@@ -54,9 +55,9 @@ A interface possui temas escuro e claro. Use o botão no rodapé do menu lateral
 
 ## Navegação pelo teclado
 
-- `Ctrl + ↑/↓`: percorre as áreas da navegação.
+- `Ctrl + ↑/↓`: percorre as áreas na ordem exibida na barra lateral.
 - `Ctrl + B`: recolhe ou restaura a barra de navegação lateral.
-- `Alt + 1` a `Alt + 8`: abre diretamente as oito áreas do menu.
+- `Alt + 1` a `Alt + 8`: abre a área na posição correspondente da barra lateral.
 - `Ctrl + Page Up/Page Down`: troca a aba interna ativa.
 - Setas `↑/↓`: percorrem as linhas da listagem aberta.
 - `Alt + ←/→`: troca os filtros dentro de uma listagem.
@@ -123,7 +124,7 @@ Para testar sem misturar dados, configure `AUXILIAR_COBRANCAS_DADOS` e
 Sem essas variáveis, o código-fonte e o executável utilizam o mesmo banco oficial.
 
 Na tela de uma listagem, selecione o cliente e use o botão de envio ou `Shift+Enter`.
-O botão de configuração ao lado do WhatsApp abre a aba **Mensagens** (`Alt+8`).
+O botão de configuração ao lado do WhatsApp abre a aba **Mensagens** (`Alt+8` na ordem padrão).
 Em **Modelos**, crie e nomeie estilos, ajuste os textos e insira campos automáticos
 no cursor. A prévia usa dados fictícios e permite simular cada situação, sem enviar
 ou registrar cobranças. Salve pelo botão ou por `Ctrl+S`. Textos já salvos são preservados;

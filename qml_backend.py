@@ -22,6 +22,7 @@ from importers import (
 class InterfaceBackend(QObject):
     dadosAlterados = Signal()
     paginaAlterada = Signal()
+    ordemAbasAlterada = Signal()
     temaAlterado = Signal()
     personalizacaoAlterada = Signal()
     largurasAlteradas = Signal()
@@ -142,6 +143,7 @@ class InterfaceBackend(QObject):
         plataforma = str(self.config.value("whatsapp/plataforma", "web"))
         self._plataforma_whatsapp = plataforma if plataforma in ("web", "desktop") else "web"
         self._pagina = 0
+        self._paginas_ordenadas = self._ordenar_paginas(self.config.value("ordem_abas"))
         self._escuro = self.config.value("tema_escuro", True, type=bool)
         self._destaque = self.config.value("cor_destaque", "#74c7b2")
         self._densidade = self.config.value("densidade", "compacta")
@@ -249,9 +251,17 @@ class InterfaceBackend(QObject):
         self.buscarClientes("")
         self.atualizarPagamentos()
 
-    @Property("QVariantList", constant=True)
+    @Property("QVariantList", notify=ordemAbasAlterada)
     def paginas(self):
+        return self._paginas_ordenadas
+
+    @Property("QVariantList", constant=True)
+    def paginasPadrao(self):
         return self.PAGINAS
+
+    @Property(str, notify=paginaAlterada)
+    def chavePaginaAtual(self):
+        return self.PAGINAS[self._pagina]["key"]
 
     @Property(int, notify=paginaAlterada)
     def paginaAtual(self):
@@ -530,6 +540,35 @@ class InterfaceBackend(QObject):
         pagina = next((pagina for pagina in self.PAGINAS if pagina["key"] == chave), None)
         if pagina is not None:
             self.selecionarPagina(pagina["index"])
+
+    def _ordenar_paginas(self, chaves):
+        restantes = {pagina["key"]: pagina for pagina in self.PAGINAS}
+        ordenadas = []
+        if isinstance(chaves, list):
+            for chave in chaves:
+                if isinstance(chave, str) and chave in restantes:
+                    ordenadas.append(restantes.pop(chave))
+        return ordenadas + list(restantes.values())
+
+    @Slot("QStringList", result=bool)
+    def salvarOrdemAbas(self, chaves):
+        paginas = self._ordenar_paginas(chaves)
+        if chaves != [pagina["key"] for pagina in paginas]:
+            return False
+        if paginas == self._paginas_ordenadas:
+            return True
+        anterior = self.config.value("ordem_abas")
+        self.config.setValue("ordem_abas", chaves)
+        self.config.sync()
+        if self.config.status() != QSettings.Status.NoError:
+            if anterior is None:
+                self.config.remove("ordem_abas")
+            else:
+                self.config.setValue("ordem_abas", anterior)
+            return False
+        self._paginas_ordenadas = paginas
+        self.ordemAbasAlterada.emit()
+        return True
 
     @Slot()
     def alternarTema(self):
@@ -817,7 +856,7 @@ class InterfaceBackend(QObject):
         self._atualizar_contexto_pagina()
 
     def _atualizar_contexto_pagina(self):
-        chave = self.PAGINAS[self._pagina]["key"]
+        chave = self.chavePaginaAtual
         if chave in {"cartas", "negociacoes", "spc"}:
             self.carregarEtapaOperacional(chave)
         elif chave == "indicadores":

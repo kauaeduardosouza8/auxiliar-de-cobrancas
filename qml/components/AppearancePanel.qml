@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 Popup {
     id: popup
+    signal reordenarAbas()
     width: Math.min(360, Math.max(280, (Overlay.overlay ? Overlay.overlay.width : 380) - 24))
     height: Math.min(430, Math.max(300, (Overlay.overlay ? Overlay.overlay.height : 450) - 24))
     modal: true
@@ -22,6 +23,12 @@ Popup {
         spacing: 14
         Text { text: "Personalizar interface"; color: backend.cores.text; font.family: "Segoe UI Variable Display"; font.pixelSize: 20; font.weight: Font.Bold }
         Text { Layout.fillWidth: true; text: "As preferências visuais são salvas para os próximos usos do programa."; color: backend.cores.muted; wrapMode: Text.WordWrap; font.pixelSize: 12 }
+        ModernButton {
+            objectName: "abrirOrdemAbas"
+            Layout.fillWidth: true
+            text: "Reordenar abas"
+            onClicked: popup.reordenarAbas()
+        }
         Rectangle { Layout.fillWidth: true; height: 1; color: backend.cores.border }
         Text { text: "COR DE DESTAQUE"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
         GridLayout {

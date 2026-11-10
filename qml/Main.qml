@@ -20,7 +20,8 @@ ApplicationWindow {
     property bool sessaoInicializada: false
     readonly property bool layoutCompacto: width < 1120 || height < 700
     readonly property bool layoutMuitoCompacto: width < 860 || height < 580
-    readonly property string chavePagina: backend.paginas[backend.paginaAtual].key
+    readonly property string chavePagina: backend.chavePaginaAtual
+    readonly property int indiceNavegacaoAtual: backend.paginas.findIndex(pagina => pagina.key === window.chavePagina)
     readonly property bool paginaOperacional: ["cartas", "negociacoes", "spc"].includes(chavePagina)
     readonly property bool menuCompacto: menuRecolhido
     readonly property real larguraDisponivel: Screen.desktopAvailableWidth
@@ -28,6 +29,7 @@ ApplicationWindow {
     readonly property bool dialogoGlobalAberto: feedbackGlobal.visible
         || ajudaAtalhos.visible
         || aparencia.visible
+        || ordemAbas.visible
         || backend.centralAberta
         || listagensPage.dialogoAberto
         || pagamentosPage.dialogoAberto
@@ -172,7 +174,7 @@ ApplicationWindow {
                     model: backend.paginas
                     activeFocusOnTab: true
                     keyNavigationEnabled: true
-                    currentIndex: backend.paginaAtual
+                    currentIndex: window.indiceNavegacaoAtual
                     Keys.onReturnPressed: function(event) {
                         window.abrirPaginaDaNavegacao(navigationList.currentIndex)
                         event.accepted = true
@@ -196,15 +198,13 @@ ApplicationWindow {
                         compact: window.menuCompacto
                         selected: backend.paginaAtual === modelData.index
                         keyboardCurrent: navigationList.activeFocus && navigationList.currentIndex === index
-                        onActivated: {
-                            navigationList.currentIndex = index
-                            backend.selecionarPagina(modelData.index)
-                        }
+                        onActivated: backend.selecionarPagina(modelData.index)
                     }
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 }
 
                 ModernButton {
+                    objectName: "abrirAparencia"
                     Layout.fillWidth: true
                     text: window.menuCompacto ? "AP" : "Aparência"
                     onClicked: aparencia.open()
@@ -310,7 +310,14 @@ ApplicationWindow {
         }
     }
 
-    AppearancePanel { id: aparencia }
+    AppearancePanel {
+        id: aparencia
+        onReordenarAbas: {
+            aparencia.close()
+            ordemAbas.open()
+        }
+    }
+    NavigationOrderDialog { id: ordemAbas }
     ClientCenter { id: clientCenter; objectName: "clientCenter"; onAbaChanged: window.agendarSalvarSessao() }
 
     ResponsiveDialog {
@@ -355,7 +362,7 @@ ApplicationWindow {
                       "Ctrl+B — recolher ou expandir a navegação<br>" +
                       "Ctrl+R — atualizar os dados<br>" +
                       "Ctrl+↑ / Ctrl+↓ — mudar de área<br>" +
-                      "Alt+1 a Alt+8 — abrir uma área diretamente<br>" +
+                      "Alt+1 a Alt+8 — abrir a área na posição correspondente da barra lateral<br>" +
                       "Ctrl+S — salvar modelo ou regras em Mensagens<br>" +
                       "F6 / Shift+F6 — percorrer os controles<br><br>" +
                       "<b>LISTAS E PESQUISA</b><br>" +
@@ -385,23 +392,26 @@ ApplicationWindow {
         }
     }
 
-    DialogEnterHandler { dialogs: [feedbackGlobal] }
+    DialogEnterHandler {
+        dialogs: [feedbackGlobal, ordemAbas]
+        actions: [null, function() { ordemAbas.salvar() }]
+    }
 
     Shortcut { sequence: "Ctrl+B"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.menuRecolhido = !window.menuRecolhido }
     Shortcut { sequence: "Ctrl+R"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.atualizarDados() }
-    Shortcut { sequence: "Ctrl+Up"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto && !window.focoEhEditor(); onActivated: backend.selecionarPagina((backend.paginaAtual + backend.paginas.length - 1) % backend.paginas.length) }
-    Shortcut { sequence: "Ctrl+Down"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto && !window.focoEhEditor(); onActivated: backend.selecionarPagina((backend.paginaAtual + 1) % backend.paginas.length) }
+    Shortcut { sequence: "Ctrl+Up"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto && !window.focoEhEditor(); onActivated: window.percorrerNavegacao(-1) }
+    Shortcut { sequence: "Ctrl+Down"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto && !window.focoEhEditor(); onActivated: window.percorrerNavegacao(1) }
     Shortcut { sequence: "F6"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.ciclarFoco(true) }
     Shortcut { sequence: "Shift+F6"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.ciclarFoco(false) }
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirAjuda() }
-    Shortcut { sequence: "Alt+1"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(0) }
-    Shortcut { sequence: "Alt+2"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(1) }
-    Shortcut { sequence: "Alt+3"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(2) }
-    Shortcut { sequence: "Alt+4"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(3) }
-    Shortcut { sequence: "Alt+5"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(4) }
-    Shortcut { sequence: "Alt+6"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(5) }
-    Shortcut { sequence: "Alt+7"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(6) }
-    Shortcut { sequence: "Alt+8"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(7) }
+    Shortcut { sequence: "Alt+1"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(0) }
+    Shortcut { sequence: "Alt+2"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(1) }
+    Shortcut { sequence: "Alt+3"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(2) }
+    Shortcut { sequence: "Alt+4"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(3) }
+    Shortcut { sequence: "Alt+5"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(4) }
+    Shortcut { sequence: "Alt+6"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(5) }
+    Shortcut { sequence: "Alt+7"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(6) }
+    Shortcut { sequence: "Alt+8"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: window.abrirPaginaDaNavegacao(7) }
     function ciclarFoco(frente) {
         var atual = window.activeFocusItem
         if (!atual) {
@@ -415,6 +425,10 @@ ApplicationWindow {
     function abrirPaginaDaNavegacao(indice) {
         if (indice < 0 || indice >= backend.paginas.length) return
         backend.selecionarPagina(backend.paginas[indice].index)
+    }
+    function percorrerNavegacao(delta) {
+        var total = backend.paginas.length
+        window.abrirPaginaDaNavegacao((window.indiceNavegacaoAtual + delta + total) % total)
     }
     function atualizarDados() {
         var listagemId = window.chavePagina === "listagens" && listagensPage.detalhe ? Number(backend.listagemAberta.id || 0) : 0

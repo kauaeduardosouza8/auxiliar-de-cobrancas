@@ -129,6 +129,15 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertEqual(self.backend.corDestaque, "#70a8ff")
         self.assertEqual(self.backend.alturaLinha, 60)
 
+    def test_ordem_das_abas_ignora_chaves_antigas_e_inclui_abas_ausentes(self):
+        self.config.setValue("ordem_abas", ["cartas", "inicio", "cartas", "spc"])
+        outro = InterfaceBackend(self.banco, config=self.config)
+        chaves = [pagina["key"] for pagina in outro.paginas]
+        self.assertEqual(chaves, ["cartas", "spc", "listagens", "pagamentos", "negociacoes",
+                                  "clientes", "indicadores", "mensagens"])
+        self.assertFalse(outro.salvarOrdemAbas(["cartas", "spc"]))
+        self.assertEqual([pagina["key"] for pagina in outro.paginas], chaves)
+
     def test_migracao_remove_categoria_antiga_sem_apagar_listagens_historicas(self):
         caminho = Path(self.tmp.name) / "migracao_listagens_legadas.db"
         banco = Banco(caminho, criar_se_ausente=True)

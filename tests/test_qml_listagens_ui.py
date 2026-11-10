@@ -1879,6 +1879,67 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self._processar_eventos()
         self.assertEqual(self.backend.paginaAtual, 2)
 
+    def test_ordem_das_abas_persiste_e_os_atalhos_seguem_a_barra_lateral(self):
+        self.janela.setWidth(640)
+        self.janela.setHeight(480)
+        self.janela.setProperty("menuRecolhido", True)
+        navegacao = self.janela.findChild(QObject, "navigationList")
+        dialogo = self.janela.findChild(QObject, "ordemAbasDialog")
+        lista = dialogo.findChild(QObject, "listaOrdemAbas")
+        subir = dialogo.findChild(QObject, "subirAba")
+        descer = dialogo.findChild(QObject, "descerAba")
+        salvar = dialogo.findChild(QObject, "salvarOrdemAbas")
+        padrao = [pagina["key"] for pagina in self.backend.paginas]
+
+        def abrir_editor():
+            self.janela.findChild(QObject, "abrirAparencia").click()
+            self._processar_eventos()
+            self.janela.findChild(QObject, "abrirOrdemAbas").click()
+            QTest.qWait(220)
+            self.assertTrue(dialogo.property("visible"))
+
+        abrir_editor()
+        self.assertEqual(lista.property("currentIndex"), 0)
+        self.assertFalse(subir.property("enabled"))
+        descer.click()
+        self._processar_eventos()
+        self.assertEqual(lista.property("currentIndex"), 1)
+        self.assertEqual([pagina["key"] for pagina in self.backend.paginas], padrao)
+        salvar.click()
+        QTest.qWait(220)
+        ordem = ["pagamentos", "listagens", *padrao[2:]]
+        self.assertEqual([pagina["key"] for pagina in self.backend.paginas], ordem)
+        self.assertEqual(self.backend.chavePaginaAtual, "listagens")
+        self.assertEqual(navegacao.property("currentIndex"), 1)
+        self.assertTrue(self.pagina.property("visible"))
+
+        config_reaberta = QSettings(self.config.fileName(), QSettings.IniFormat)
+        reaberto = InterfaceBackend(self.banco, config=config_reaberta)
+        self.assertEqual([pagina["key"] for pagina in reaberto.paginas], ordem)
+
+        QTest.keyClick(self.janela, Qt.Key_1, Qt.AltModifier)
+        self._processar_eventos()
+        self.assertEqual(self.backend.chavePaginaAtual, "pagamentos")
+        navegacao.forceActiveFocus()
+        QTest.keyClick(self.janela, Qt.Key_Down, Qt.ControlModifier)
+        self._processar_eventos()
+        self.assertEqual(self.backend.chavePaginaAtual, "listagens")
+
+        abrir_editor()
+        subir.click()
+        QTest.keyClick(self.janela, Qt.Key_Escape)
+        QTest.qWait(220)
+        self.assertFalse(dialogo.property("visible"))
+        self.assertEqual([pagina["key"] for pagina in self.backend.paginas], ordem)
+
+        abrir_editor()
+        dialogo.findChild(QObject, "restaurarOrdemAbas").click()
+        salvar.click()
+        QTest.qWait(220)
+        self.assertEqual([pagina["key"] for pagina in self.backend.paginas], padrao)
+        self.assertEqual(navegacao.property("currentIndex"), 0)
+        self.assertEqual(self.qml_warnings, [])
+
     def test_dialogo_local_bloqueia_atalhos_globais_em_tela_reduzida(self):
         self.janela.setWidth(800)
         self.janela.setHeight(600)

@@ -112,30 +112,27 @@ class InterfaceBackend(QObject):
         }
 
     PAGINAS = [
-        {"key": "inicio", "label": "Visão geral", "short": "VG", "index": 0},
-        {"key": "listagens", "label": "Listagens", "short": "LI", "index": 1},
-        {"key": "pagamentos", "label": "Pagamentos", "short": "PG", "index": 2},
-        {"key": "cartas", "label": "Cartas enviadas", "short": "CT", "index": 3},
-        {"key": "negociacoes", "label": "Negociações", "short": "NG", "index": 4},
-        {"key": "spc", "label": "SPC / Advocacia", "short": "SP", "index": 5},
-        {"key": "clientes", "label": "Clientes", "short": "CL", "index": 6},
-        {"key": "indicadores", "label": "Indicadores", "short": "IN", "index": 7},
-        {"key": "atualizacoes", "label": "Atualizações", "short": "AT", "index": 8},
-        {"key": "mensagens", "label": "Mensagens", "short": "MS", "index": 9},
+        {"key": "listagens", "label": "Listagens", "short": "LI", "index": 0},
+        {"key": "pagamentos", "label": "Pagamentos", "short": "PG", "index": 1},
+        {"key": "cartas", "label": "Cartas enviadas", "short": "CT", "index": 2},
+        {"key": "negociacoes", "label": "Negociações", "short": "NG", "index": 3},
+        {"key": "spc", "label": "SPC / Advocacia", "short": "SP", "index": 4},
+        {"key": "clientes", "label": "Clientes", "short": "CL", "index": 5},
+        {"key": "indicadores", "label": "Indicadores", "short": "IN", "index": 6},
+        {"key": "mensagens", "label": "Mensagens", "short": "MS", "index": 7},
     ]
 
     SUBTITULOS = {
-        "inicio": "Resumo operacional e prioridades do dia",
         "listagens": "Consulte as carteiras mensais e seus clientes",
         "pagamentos": "Conferência e classificação de pagamentos",
-        "cartas": "Envios realizados e prazos para encaminhamento",
+        "cartas": "Sugestões de envio, cartas registradas e prazos para SPC",
         "negociacoes": "Acordos, parcelas e vencimentos",
-        "spc": "Encaminhamentos para SPC e advocacia",
+        "spc": "Sugestões e encaminhamentos para SPC e advocacia",
         "clientes": "Cadastro e histórico consolidado",
         "indicadores": "Evolução da operação de cobrança",
-        "atualizacoes": "Movimentações operacionais registradas por dia",
         "mensagens": "Modelos de mensagem e escolha automática por situação do cliente",
     }
+    ETAPAS_SUGESTOES = {"cartas": "carta_enviada", "spc": "spc"}
 
     def __init__(self, banco, parent=None, config=None, abrir_url=None):
         super().__init__(parent)
@@ -240,6 +237,7 @@ class InterfaceBackend(QObject):
         self._central_resumo_exclusao = {}
         self._operacional_chave = ""
         self._operacional_registros = []
+        self._operacional_sugestoes = []
         self._operacional_metricas = {}
         self._indicadores_completos = {}
         self._indicadores_listagens = []
@@ -461,6 +459,14 @@ class InterfaceBackend(QObject):
     def operacionalRegistros(self):
         return self._operacional_registros
 
+    @Property("QVariantList", notify=operacionalAlterada)
+    def operacionalSugestoes(self):
+        return self._operacional_sugestoes
+
+    @Property(int, constant=True)
+    def prazoCartaSpcPadrao(self):
+        return self.banco.PRAZO_CARTA_SPC_DIAS
+
     @Property("QVariantMap", notify=operacionalAlterada)
     def operacionalMetricas(self):
         return self._operacional_metricas
@@ -518,6 +524,12 @@ class InterfaceBackend(QObject):
             self._pagina = indice
             self.paginaAlterada.emit()
             self._atualizar_contexto_pagina()
+
+    @Slot(str)
+    def selecionarPaginaPorChave(self, chave):
+        pagina = next((pagina for pagina in self.PAGINAS if pagina["key"] == chave), None)
+        if pagina is not None:
+            self.selecionarPagina(pagina["index"])
 
     @Slot()
     def alternarTema(self):
@@ -810,12 +822,10 @@ class InterfaceBackend(QObject):
             self.carregarEtapaOperacional(chave)
         elif chave == "indicadores":
             self.carregarIndicadores()
-        elif chave == "atualizacoes":
-            self.carregarAtualizacoes(self._atualizacoes_data)
 
     @Slot(str)
     def carregarEtapaOperacional(self, chave):
-        mapa_etapas = {"cartas": "carta_enviada", "negociacoes": "negociacao", "spc": "spc"}
+        mapa_etapas = {**self.ETAPAS_SUGESTOES, "negociacoes": "negociacao"}
         etapa = mapa_etapas.get(chave)
         if not etapa:
             return
@@ -911,6 +921,7 @@ class InterfaceBackend(QObject):
         hoje_iso = hoje.isoformat()
         self._operacional_chave = chave
         self._operacional_registros = registros
+        self._operacional_sugestoes = self._sugestoes_operacionais(chave, hoje)
         ativos = [item for item in registros if item["negociacaoStatus"] != "arquivada"]
         self._operacional_metricas = {
             "total": len(ativos),
@@ -924,6 +935,64 @@ class InterfaceBackend(QObject):
             ),
         }
         self.operacionalAlterada.emit()
+
+    def _sugestoes_operacionais(self, chave, hoje):
+        etapa = self.ETAPAS_SUGESTOES.get(chave)
+        if etapa is None:
+            return []
+        registros = []
+        for item in self.banco.sugestoes_cobranca(etapa, hoje):
+            referencia = item["data_referencia"]
+            detalhe1 = item["carta_enviada_em"] if chave == "spc" else item["nome_listagem"]
+            detalhe2 = item["prazo_spc"] if chave == "spc" else item["elegivel_em"]
+            registros.append({
+                "vinculoId": item["vinculo_id"], "clienteId": item["cliente_id"],
+                "nome": item["nome"], "codigo": item["codigo_erp"], "cpf": item["cpf"] or "",
+                "cidade": item["cidade"] or "Não informada", "listagem": item["nome_listagem"],
+                "referencia": self._data_br(referencia), "referenciaIso": referencia,
+                "detalhe1": self._data_br(detalhe1) if chave == "spc" else detalhe1,
+                "detalhe1Ordem": detalhe1,
+                "detalhe2": self._data_br(detalhe2), "detalhe2Ordem": detalhe2,
+                "detalhe3": item["nome_listagem"] if chave == "spc" else item["observacao"] or "",
+                "observacao": item["observacao"] or "",
+                "statusCodigo": "em_aberto", "statusListagem": "Em aberto",
+                "cartaEnviada": chave == "spc",
+                **self._indicadores_telefone(item),
+            })
+        return registros
+
+    @Slot(str, int, str, int, result=bool)
+    def registrarSugestaoCobranca(self, chave, vinculo_id, data_br, prazo_dias):
+        try:
+            try:
+                data_iso = datetime.strptime(data_br.strip(), "%d/%m/%Y").date().isoformat()
+            except ValueError as exc:
+                raise ValueError("Informe uma data válida no formato dd/mm/aaaa.") from exc
+            prazo = self.banco.resolver_sugestao_cobranca(
+                self.ETAPAS_SUGESTOES[chave], vinculo_id, data_registro=data_iso, prazo_dias=prazo_dias)
+            self._recarregar_listagem_aberta()
+            self.atualizar()
+            self.carregarEtapaOperacional(chave)
+            if chave == "cartas":
+                self.mensagem.emit("Carta registrada", f"Prazo para SPC: {self._data_br(prazo)}.", False)
+            else:
+                self.mensagem.emit("Encaminhamento registrado", "O cliente foi movido para SPC / Advocacia.", False)
+            return True
+        except Exception as exc:
+            self.carregarEtapaOperacional(chave)
+            self.mensagem.emit("Não foi possível registrar", str(exc), True)
+            return False
+
+    @Slot(str, int, result=bool)
+    def descartarSugestaoCobranca(self, chave, vinculo_id):
+        try:
+            self.banco.resolver_sugestao_cobranca(self.ETAPAS_SUGESTOES[chave], vinculo_id)
+            self.carregarEtapaOperacional(chave)
+            return True
+        except Exception as exc:
+            self.carregarEtapaOperacional(chave)
+            self.mensagem.emit("Não foi possível excluir a sugestão", str(exc), True)
+            return False
 
     @Slot(int, str, result=bool)
     def arquivarNegociacaoOperacional(self, vinculo_id, motivo):

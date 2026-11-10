@@ -19,8 +19,10 @@ Item {
     property int selecionadoNegociacaoId: 0
     property int filtroNegociacao: 0
     property var retiradaSpcPendente: ({})
+    readonly property bool temSugestoes: moduleKey === "cartas" || moduleKey === "spc"
+    property bool mostrandoSugestoes: false
     readonly property bool dialogoAberto: excluir.visible || arquivar.visible || retirarCarta.visible
-        || retirarSpc.visible || confirmarRetiradaSpc.visible || novaNegociacao.visible
+        || retirarSpc.visible || confirmarRetiradaSpc.visible || novaNegociacao.visible || resolverSugestao.visible
     property int larguraIndicadores: backend.larguraColuna("operacional_indicadores", 150)
     property int larguraNome: backend.larguraColuna("operacional_nome", 300)
     property int larguraCidade: backend.larguraColuna("operacional_cidade", 140)
@@ -39,7 +41,7 @@ Item {
     property var linhas: {
         if (backend.operacionalChave !== moduleKey) return []
         var t = root.filtro.toLocaleLowerCase()
-        var dados = backend.operacionalRegistros.filter(function(item) {
+        var dados = (root.mostrandoSugestoes ? backend.operacionalSugestoes : backend.operacionalRegistros).filter(function(item) {
             if (root.moduleKey === "negociacoes") {
                 if (root.filtroNegociacao === 0 && item.negociacaoStatus === "arquivada") return false
                 if (root.filtroNegociacao === 1 && item.negociacaoStatus !== "arquivada") return false
@@ -54,9 +56,11 @@ Item {
     onLinhasChanged: Qt.callLater(root.sincronizarSelecao)
 
     function tituloDetalhe1() {
+        if (mostrandoSugestoes) return moduleKey === "cartas" ? "LISTAGEM" : "CARTA ENVIADA"
         return moduleKey === "cartas" ? "CARTA ENVIADA" : moduleKey === "negociacoes" ? "DATA DA NEGOCIAÇÃO" : moduleKey === "spc" ? "ATRASO" : "AGENDAMENTO"
     }
     function tituloDetalhe2() {
+        if (mostrandoSugestoes) return moduleKey === "cartas" ? "ELEGÍVEL DESDE" : "PRAZO PARA SPC"
         return moduleKey === "cartas" ? "PRAZO PARA SPC" : moduleKey === "negociacoes" ? "VALOR TOTAL" : moduleKey === "spc" ? "INCLUSÃO NO SPC" : "ETAPA"
     }
 
@@ -104,8 +108,31 @@ Item {
         anchors.fill: parent
         spacing: 6
         RowLayout {
+            Layout.fillWidth: true
+            visible: root.temSugestoes
+            ToolbarButton {
+                objectName: "registeredRecordsTab_" + root.moduleKey
+                Layout.fillWidth: true
+                text: (root.moduleKey === "cartas" ? "Cartas registradas" : "Encaminhamentos registrados")
+                    + " (" + (backend.operacionalChave === root.moduleKey ? backend.operacionalMetricas.total || 0 : 0) + ")"
+                fillColor: root.mostrandoSugestoes ? "transparent" : backend.cores.selected
+                borderColor: root.mostrandoSugestoes ? backend.cores.border : backend.cores.accent
+                onClicked: root.abrirSubaba(false)
+            }
+            ToolbarButton {
+                objectName: "suggestionsTab_" + root.moduleKey
+                Layout.fillWidth: true
+                text: (root.moduleKey === "cartas" ? "Sugestões de envio" : "Sugestões de encaminhamento")
+                    + " (" + (backend.operacionalChave === root.moduleKey ? backend.operacionalSugestoes.length : 0) + ")"
+                fillColor: root.mostrandoSugestoes ? backend.cores.selected : "transparent"
+                borderColor: root.mostrandoSugestoes ? backend.cores.accent : backend.cores.border
+                onClicked: root.abrirSubaba(true)
+            }
+        }
+        RowLayout {
             objectName: "operationalMetrics_" + root.moduleKey
             Layout.fillWidth: true
+            visible: root.moduleKey === "negociacoes"
             spacing: 6
             Repeater {
                 model: root.moduleKey === "negociacoes"
@@ -113,7 +140,7 @@ Item {
                         {label:"Acordos ativos", value:backend.operacionalMetricas.total || 0, helper:(backend.operacionalMetricas.clientes || 0) + " clientes · " + (backend.operacionalMetricas.duplicados || 0) + " com possível duplicidade"},
                         {label:"Parcelas vencidas em aberto", value:backend.operacionalMetricas.parcelasVencidasAbertas || 0, helper:"Vencimento até hoje", markerColor:"#c68a2f"}
                     ]
-                    : [{label:"Clientes nesta etapa", value:backend.operacionalMetricas.total || 0, helper:""}]
+                    : []
                 Rectangle {
                     id: indicador
                     required property var modelData
@@ -144,6 +171,16 @@ Item {
                     ToolTip.text: modelData.label + ": " + modelData.value + (modelData.helper ? "\n" + modelData.helper : "")
                 }
             }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: root.mostrandoSugestoes
+            text: root.moduleKey === "cartas"
+                ? "Clientes com pelo menos quatro meses de atraso na listagem em aberto mais antiga."
+                : "Clientes em Cartas enviadas cujo prazo para SPC foi atingido e cuja listagem segue em aberto."
+            color: backend.cores.muted
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
         }
         GridLayout {
             objectName: "operationalToolbar_" + root.moduleKey
@@ -184,7 +221,7 @@ Item {
             }
             ToolbarButton {
                 objectName: "removeFromLettersButton"
-                visible: root.moduleKey === "cartas"
+                visible: root.moduleKey === "cartas" && !root.mostrandoSugestoes
                 enabled: root.selecionado > 0
                 text: "Retirar de Cartas"
                 textColor: backend.cores.danger
@@ -195,7 +232,7 @@ Item {
             }
             ToolbarButton {
                 objectName: "removeFromSpcButton"
-                visible: root.moduleKey === "spc"
+                visible: root.moduleKey === "spc" && !root.mostrandoSugestoes
                 enabled: root.selecionado > 0
                 text: "Retirar do SPC"
                 textColor: backend.cores.danger
@@ -245,10 +282,29 @@ Item {
             }
             ToolbarButton {
                 objectName: "operationalMembershipButton_" + root.moduleKey
+                visible: !root.mostrandoSugestoes
                 enabled: root.selecionado > 0
                 text: root.selecionadoStatus === "excluido" ? "Restaurar na listagem" : "Excluir da listagem"
                 textColor: root.selecionadoStatus === "excluido" ? backend.cores.success : backend.cores.danger
                 onClicked: root.abrirExclusaoSelecionada()
+            }
+            ToolbarButton {
+                objectName: "registerSuggestionButton_" + root.moduleKey
+                visible: root.mostrandoSugestoes
+                enabled: root.selecionado > 0
+                text: root.moduleKey === "cartas" ? "Registrar envio" : "Registrar inclusão"
+                fillColor: backend.cores.accent
+                borderColor: backend.cores.accent
+                textColor: backend.temaEscuro ? "#10201d" : "white"
+                onClicked: root.abrirResolucaoSugestao(false)
+            }
+            ToolbarButton {
+                objectName: "dismissSuggestionButton_" + root.moduleKey
+                visible: root.mostrandoSugestoes
+                enabled: root.selecionado > 0
+                text: "Excluir sugestão"
+                textColor: backend.cores.danger
+                onClicked: root.abrirResolucaoSugestao(true)
             }
             ToolbarButton { objectName: "operationalOpenCenter_" + root.moduleKey; enabled: root.selecionado > 0; text: "Abrir central"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"; onClicked: backend.abrirCentralAcoes(root.selecionado) }
         }
@@ -274,7 +330,12 @@ Item {
                     TableHeaderCell { label: root.tituloDetalhe1(); settingsKey: "operacional_detalhe1"; columnWidth: root.coluna(root.larguraDetalhe1); sorted: root.ordem==="detalhe1Ordem"; ascending: root.ascendente; onResized: value=>root.larguraDetalhe1=value; onSortRequested: root.trocarOrdem("detalhe1Ordem") }
                     TableHeaderCell { label: root.tituloDetalhe2(); settingsKey: "operacional_detalhe2"; columnWidth: root.coluna(root.larguraDetalhe2); sorted: root.ordem==="detalhe2Ordem"; ascending: root.ascendente; onResized: value=>root.larguraDetalhe2=value; onSortRequested: root.trocarOrdem("detalhe2Ordem") }
                     TableHeaderCell { objectName: "expectedInstallmentHeader_" + root.moduleKey; visible: root.moduleKey === "negociacoes"; label: "PARCELA EM ABERTO"; settingsKey: "negociacoes_parcela_esperada"; columnWidth: root.coluna(root.larguraParcelaEsperada); sorted: root.ordem==="parcelaEsperadaIso"; ascending: root.ascendente; onResized: value=>root.larguraParcelaEsperada=value; onSortRequested: root.trocarOrdem("parcelaEsperadaIso") }
-                    TableHeaderCell { label: root.moduleKey === "negociacoes" ? "PARCELAS / SITUAÇÃO" : "OBSERVAÇÃO"; settingsKey: "operacional_observacao"; columnWidth: root.coluna(root.larguraObservacao); sortable: false; onResized: value=>root.larguraObservacao=value }
+                    TableHeaderCell {
+                        label: root.moduleKey === "negociacoes" ? "PARCELAS / SITUAÇÃO"
+                            : root.mostrandoSugestoes && root.moduleKey === "spc" ? "LISTAGEM" : "OBSERVAÇÃO"
+                        settingsKey: "operacional_observacao"; columnWidth: root.coluna(root.larguraObservacao)
+                        sortable: false; onResized: value=>root.larguraObservacao=value
+                    }
                 }
                 ListView {
                     id: tabela
@@ -346,7 +407,7 @@ Item {
                             }
                             Text { width: root.coluna(root.larguraDetalhe1); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe1; color: backend.cores.text; elide: Text.ElideRight }
                             Text { width: root.coluna(root.larguraDetalhe2); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe2; color: backend.cores.accent; elide: Text.ElideRight }
-                            Text { objectName: "expectedInstallmentDate_" + modelData.vinculoId; visible: root.moduleKey === "negociacoes"; width: root.coluna(root.larguraParcelaEsperada); anchors.verticalCenter: parent.verticalCenter; text: modelData.parcelaEsperadaBr; color: backend.cores.text; elide: Text.ElideRight }
+                            Text { objectName: "expectedInstallmentDate_" + modelData.vinculoId; visible: root.moduleKey === "negociacoes"; width: root.coluna(root.larguraParcelaEsperada); anchors.verticalCenter: parent.verticalCenter; text: modelData.parcelaEsperadaBr || "—"; color: backend.cores.text; elide: Text.ElideRight }
                             Text { width: root.coluna(root.larguraObservacao); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe3 || "—"; color: backend.cores.muted; elide: Text.ElideRight }
                         }
                         MouseArea {
@@ -371,8 +432,79 @@ Item {
                     }
                     ScrollBar.vertical: ScrollBar { }
                 }
-                Text { visible: root.linhas.length === 0; Layout.alignment: Qt.AlignHCenter; text: "Nenhum cliente encontrado nesta etapa."; color: backend.cores.muted }
+                Text {
+                    visible: root.linhas.length === 0
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.mostrandoSugestoes ? "Nenhuma sugestão encontrada." : "Nenhum cliente encontrado nesta etapa."
+                    color: backend.cores.muted
+                }
             }
+        }
+    }
+
+    ResponsiveDialog {
+        id: resolverSugestao
+        objectName: "resolveSuggestionDialog_" + root.moduleKey
+        property int alvo: 0
+        property bool descarte: false
+        property string resumo: ""
+        preferredWidth: 500
+        title: descarte ? "Excluir sugestão"
+            : root.moduleKey === "cartas" ? "Registrar carta enviada" : "Registrar inclusão no SPC / Advocacia"
+        standardButtons: Dialog.Save | Dialog.Cancel
+        contentItem: GridLayout {
+            columns: 2
+            Text {
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                text: resolverSugestao.resumo
+                color: backend.cores.text
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                visible: resolverSugestao.descarte
+                text: "A sugestão será removida para esta listagem. O vínculo e o histórico do cliente serão preservados."
+                color: backend.cores.muted
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                visible: !resolverSugestao.descarte
+                text: root.moduleKey === "cartas" ? "Data do envio" : "Data da inclusão"
+                color: backend.cores.muted
+            }
+            TextField {
+                id: dataSugestao
+                objectName: "suggestionDateField_" + root.moduleKey
+                visible: !resolverSugestao.descarte
+                Layout.fillWidth: true
+                placeholderText: "dd/mm/aaaa"
+                color: backend.cores.text
+            }
+            Text {
+                visible: prazoSugestao.visible
+                text: "Prazo para SPC (dias)"
+                color: backend.cores.muted
+            }
+            SpinBox {
+                id: prazoSugestao
+                visible: !resolverSugestao.descarte && root.moduleKey === "cartas"
+                from: 1; to: 180; value: backend.prazoCartaSpcPadrao; editable: true
+            }
+        }
+        onOpened: {
+            standardButton(Dialog.Save).text = descarte ? "Excluir sugestão" : "Registrar"
+            if (!descarte) {
+                dataSugestao.forceActiveFocus()
+                dataSugestao.selectAll()
+            }
+        }
+        onAccepted: {
+            if (descarte) backend.descartarSugestaoCobranca(root.moduleKey, alvo)
+            else backend.registrarSugestaoCobranca(root.moduleKey, alvo, dataSugestao.text, prazoSugestao.value)
+            Qt.callLater(root.focarTabela)
         }
     }
 
@@ -523,12 +655,34 @@ Item {
             "Vínculo atrasado excluído da listagem " + root.retiradaSpcPendente.listagemOrigem,
             false)
     }
-    DialogEnterHandler { dialogs: [excluir, arquivar, retirarCarta, retirarSpc, confirmarRetiradaSpc] }
+    DialogEnterHandler { dialogs: [excluir, arquivar, retirarCarta, retirarSpc, confirmarRetiradaSpc, resolverSugestao] }
 
     Shortcut { sequence: "Ctrl+F"; enabled: root.visible && !backend.centralAberta && !root.dialogoAberto; onActivated: busca.forceActiveFocus() }
     Shortcut { sequence: "Delete"; context: Qt.ApplicationShortcut; enabled: root.visible && !backend.centralAberta && !root.dialogoAberto && root.selecionado > 0; onActivated: root.executarDeleteSelecionado() }
+    Shortcut {
+        sequences: ["Alt+Left", "Alt+Right"]
+        enabled: root.visible && root.temSugestoes && !backend.centralAberta && !root.dialogoAberto
+        onActivated: root.abrirSubaba(!root.mostrandoSugestoes)
+    }
+    function abrirSubaba(sugestoes) {
+        if (sugestoes) backend.carregarEtapaOperacional(root.moduleKey)
+        root.mostrandoSugestoes = sugestoes
+        Qt.callLater(root.focarTabela)
+    }
+    function abrirResolucaoSugestao(descarte) {
+        if (!root.mostrandoSugestoes || !root.visible || backend.centralAberta || root.dialogoAberto) return
+        root.selecionarIndice(tabela.currentIndex)
+        if (root.selecionado <= 0) return
+        resolverSugestao.alvo = root.selecionado
+        resolverSugestao.descarte = descarte
+        resolverSugestao.resumo = root.selecionadoNome + "\nListagem: " + root.selecionadoListagem
+        dataSugestao.text = Qt.formatDate(new Date(), "dd/MM/yyyy")
+        prazoSugestao.value = backend.prazoCartaSpcPadrao
+        resolverSugestao.open()
+    }
     function executarDeleteSelecionado() {
-        if (root.moduleKey === "negociacoes") root.abrirArquivamentoSelecionado()
+        if (root.mostrandoSugestoes) root.abrirResolucaoSugestao(true)
+        else if (root.moduleKey === "negociacoes") root.abrirArquivamentoSelecionado()
         else if (root.moduleKey === "cartas") root.abrirRetiradaCartaSelecionada()
         else if (root.moduleKey === "spc") root.abrirRetiradaSpcSelecionada()
         else root.abrirExclusaoSelecionada()

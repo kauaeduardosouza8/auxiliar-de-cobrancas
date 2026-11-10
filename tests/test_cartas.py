@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
@@ -93,6 +94,70 @@ class RetiradaCartasTest(unittest.TestCase):
         with self.banco.conexao() as con:
             self.assertEqual(con.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
             self.assertEqual(con.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+
+class SugestoesCobrancaTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.arquivo = Path(self.tmp.name) / 'sugestoes.db'
+        self.banco = Banco(self.arquivo, criar_se_ausente=True)
+        self.cliente = self.banco.salvar_cliente('SUG-1', 'CLIENTE SUGESTÃO')
+
+    def vinculo(self, referencia):
+        lista = self.banco.criar_listagem(referencia, referencia)
+        self.banco.adicionar_cliente_listagem(lista, self.cliente)
+        return self.banco.clientes_da_listagem(lista)[0]['vinculo_id']
+
+    def ids(self, etapa, hoje):
+        return [item['vinculo_id'] for item in self.banco.sugestoes_cobranca(etapa, hoje)]
+
+    def test_carta_usa_quatro_meses_completos_da_listagem_em_aberto_mais_antiga(self):
+        atual = self.vinculo('2026-02-01')
+        antiga = self.vinculo('2025-10-31')
+        paga = self.vinculo('2025-09-30')
+        self.banco.excluir_da_listagem(paga, 'Pagamento total', '')
+        self.assertEqual(self.ids('carta_enviada', date(2026, 2, 27)), [])
+        hoje = date(2026, 2, 28)
+        self.assertEqual(self.ids('carta_enviada', hoje), [antiga])
+        with self.assertRaisesRegex(ValueError, 'deixou de estar disponível'):
+            self.banco.resolver_sugestao_cobranca('carta_enviada', atual, hoje=hoje)
+        self.assertEqual(self.banco.resolver_sugestao_cobranca(
+            'carta_enviada', antiga, data_registro='2026-02-28', hoje=hoje), '2026-03-25')
+        self.assertEqual(self.ids('carta_enviada', date(2026, 7, 1)), [])
+        self.assertEqual([item['vinculo_id'] for item in self.banco.painel_acompanhamento('carta_enviada')],
+                         [antiga])
+
+    def test_descarte_persiste_sem_transferir_sugestao_para_outro_vinculo(self):
+        antiga = self.vinculo('2025-10-15')
+        outra = self.vinculo('2025-11-15')
+        hoje = date(2026, 5, 20)
+        self.banco.resolver_sugestao_cobranca('carta_enviada', antiga, hoje=hoje)
+        self.banco = Banco(self.arquivo)
+        self.assertEqual(self.ids('carta_enviada', hoje), [])
+        self.assertEqual(self.banco.painel_acompanhamento(vinculo_id=antiga)[0]['status'], 'em_aberto')
+        self.banco.excluir_da_listagem(antiga, 'Pagamento total', '')
+        self.assertEqual(self.ids('carta_enviada', hoje), [outra])
+
+    def test_spc_exige_carta_em_aberto_com_prazo_atingido_e_deduplica_por_cliente(self):
+        antiga = self.vinculo('2025-10-15')
+        outra = self.vinculo('2025-11-15')
+        self.assertEqual(self.ids('spc', date(2026, 5, 1)), [])
+        self.banco.registrar_carta(antiga, '2026-04-01', 12)
+        self.banco.registrar_carta(outra, '2026-04-01', 12)
+        self.assertEqual(self.ids('spc', date(2026, 4, 12)), [])
+        hoje = date(2026, 4, 13)
+        self.assertEqual(self.ids('spc', hoje), [antiga])
+        self.banco.excluir_da_listagem(antiga, 'Pagamento total', '')
+        with self.assertRaisesRegex(ValueError, 'deixou de estar disponível'):
+            self.banco.resolver_sugestao_cobranca('spc', antiga, data_registro='2026-04-13', hoje=hoje)
+        self.assertEqual(self.ids('spc', hoje), [outra])
+        self.banco.resolver_sugestao_cobranca('spc', outra, data_registro='2026-04-13', hoje=hoje)
+        self.banco.restaurar_na_listagem(antiga)
+        self.assertEqual(self.ids('spc', hoje), [])
+        spc = self.banco.painel_acompanhamento('spc')
+        self.assertEqual([(item['vinculo_id'], item['carta_enviada_em']) for item in spc],
+                         [(outra, '2026-04-01')])
 
 
 if __name__ == '__main__':

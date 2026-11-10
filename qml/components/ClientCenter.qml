@@ -982,12 +982,12 @@ Dialog {
             Text { text: "Data de envio"; color: backend.cores.muted }
             TextField { id: dataCarta; Layout.fillWidth: true; placeholderText: "dd/mm/aaaa"; color: backend.cores.text }
             Text { text: "Prazo para SPC"; color: backend.cores.muted }
-            SpinBox { id: prazoCarta; from: 1; to: 180; value: 25; editable: true }
+            SpinBox { id: prazoCarta; from: 1; to: 180; value: backend.prazoCartaSpcPadrao; editable: true }
             Text { Layout.columnSpan: 2; Layout.fillWidth: true; text: "A data prevista para encaminhamento ao SPC será calculada automaticamente."; color: backend.cores.muted; wrapMode: Text.WordWrap }
         }
         onOpened: {
             dataCarta.text = (backend.centralCliente.cartaEnviadaEm || "").length ? root.dataBr(backend.centralCliente.cartaEnviadaEm) : root.hojeBr()
-            prazoCarta.value = 25
+            prazoCarta.value = backend.prazoCartaSpcPadrao
         }
         onAccepted: {
             var dataDigitada = dataCarta.text

@@ -19,6 +19,8 @@ DB_PADRAO = caminho_banco()
 
 class Banco:
     PRAZO_CORRECAO_PAGAMENTO_DIAS = 2
+    PRAZO_CARTA_SPC_DIAS = 25
+    MESES_ATRASO_SUGESTAO_CARTA = 4
 
     def __init__(self, caminho: str | Path = DB_PADRAO, *, criar_se_ausente=False,
                  backups_em_alteracoes=False):
@@ -327,6 +329,11 @@ class Banco:
                 UNIQUE(listagem_id, cliente_id),
                 FOREIGN KEY(listagem_id) REFERENCES listagens(id) ON DELETE CASCADE,
                 FOREIGN KEY(cliente_id) REFERENCES clientes(id)
+            );
+            CREATE TABLE IF NOT EXISTS sugestoes_cobranca_descartadas (
+                vinculo_id INTEGER NOT NULL REFERENCES listagem_clientes(id) ON DELETE CASCADE,
+                etapa TEXT NOT NULL CHECK(etapa IN ('carta_enviada','spc')),
+                PRIMARY KEY (vinculo_id, etapa)
             );
             CREATE TABLE IF NOT EXISTS importacoes_pagamentos (
                 id INTEGER PRIMARY KEY, data_pagamento TEXT NOT NULL,
@@ -1302,9 +1309,95 @@ class Banco:
             agenda=con.execute("SELECT agendado_para FROM listagem_clientes WHERE id=?",(vinculo_id,)).fetchone()
             return {"promessa_preservada":bool(agenda and agenda["agendado_para"] and agendado_para is None)}
 
-    def registrar_carta(self, vinculo_id, data_envio, prazo_dias=25):
-        data_spc=(date.fromisoformat(data_envio)+timedelta(days=prazo_dias)).isoformat()
+    def sugestoes_cobranca(self, etapa, hoje=None):
         with self.conexao() as con:
+            return self._sugestoes_cobranca(con, etapa, hoje or date.today())
+
+    def _sugestoes_cobranca(self, con, etapa, hoje, vinculo_id=None):
+        if etapa not in {"carta_enviada", "spc"}:
+            raise ValueError("Tipo de sugestão inválido.")
+        # Escolhe o vínculo antes de aplicar o descarte, para que outro vínculo
+        # do mesmo cliente não apareça no lugar da sugestão removida.
+        dados = self._linhas(con.execute("""
+            WITH candidatas AS (
+                SELECT lc.id vinculo_id, lc.cliente_id, lc.etapa_cobranca,
+                    lc.carta_enviada_em, lc.observacao,
+                    c.nome, c.codigo_erp, c.cpf, c.cidade, c.telefone, c.telefone_2, c.telefone_3,
+                    l.nome_listagem, l.data_referencia,
+                    COALESCE(NULLIF(lc.encaminhar_spc_em, ''), date(lc.carta_enviada_em, :prazo_padrao))
+                        AS prazo_spc,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY lc.cliente_id ORDER BY l.data_referencia, l.id
+                    ) AS ordem
+                FROM listagem_clientes lc
+                JOIN clientes c ON c.id=lc.cliente_id
+                JOIN listagens l ON l.id=lc.listagem_id
+                WHERE l.arquivada=0 AND lc.status='em_aberto'
+                  AND (:vinculo IS NULL OR lc.cliente_id=(
+                      SELECT cliente_id FROM listagem_clientes WHERE id=:vinculo
+                  ))
+                  AND (:etapa='carta_enviada' OR (
+                      lc.etapa_cobranca='carta_enviada' AND date(lc.carta_enviada_em)<=:hoje
+                      AND date(COALESCE(NULLIF(lc.encaminhar_spc_em, ''),
+                          date(lc.carta_enviada_em, :prazo_padrao)))<=:hoje
+                  ))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM listagem_clientes outro
+                      JOIN listagens lo ON lo.id=outro.listagem_id
+                      WHERE outro.cliente_id=lc.cliente_id AND lo.arquivada=0
+                        AND (outro.etapa_cobranca='spc'
+                            OR (:etapa='carta_enviada' AND outro.etapa_cobranca='carta_enviada'))
+                  )
+            )
+            SELECT s.* FROM candidatas s
+            WHERE s.ordem=1 AND (:etapa='spc' OR s.etapa_cobranca='cobranca')
+              AND (:vinculo IS NULL OR s.vinculo_id=:vinculo)
+              AND NOT EXISTS (
+                  SELECT 1 FROM sugestoes_cobranca_descartadas d
+                  WHERE d.vinculo_id=s.vinculo_id AND d.etapa=:etapa
+              )
+            ORDER BY s.data_referencia, s.nome
+        """, {"etapa": etapa, "hoje": hoje.isoformat(), "vinculo": vinculo_id,
+              "prazo_padrao": f"+{self.PRAZO_CARTA_SPC_DIAS} days"}))
+        if etapa == "spc":
+            return dados
+        elegiveis = []
+        for item in dados:
+            referencia = date.fromisoformat(item["data_referencia"])
+            elegivel_em = self._somar_meses(referencia, self.MESES_ATRASO_SUGESTAO_CARTA)
+            if elegivel_em <= hoje:
+                item["elegivel_em"] = elegivel_em.isoformat()
+                elegiveis.append(item)
+        return elegiveis
+
+    def resolver_sugestao_cobranca(self, etapa, vinculo_id, *, data_registro=None,
+                                  prazo_dias=PRAZO_CARTA_SPC_DIAS, hoje=None):
+        hoje = hoje or date.today()
+        with self.conexao() as con:
+            con.execute("BEGIN IMMEDIATE")
+            sugestoes = self._sugestoes_cobranca(con, etapa, hoje, vinculo_id)
+            if not sugestoes:
+                raise ValueError("A sugestão deixou de estar disponível. Confira a lista atualizada.")
+            if data_registro is None:
+                con.execute("INSERT INTO sugestoes_cobranca_descartadas VALUES (?,?)", (vinculo_id, etapa))
+                return
+            try:
+                data = date.fromisoformat(data_registro)
+            except ValueError as exc:
+                raise ValueError("Informe uma data válida no formato dd/mm/aaaa.") from exc
+            if data > hoje:
+                raise ValueError("A data do registro não pode estar no futuro.")
+            if etapa == "carta_enviada":
+                if not 1 <= prazo_dias <= 180:
+                    raise ValueError("Informe um prazo para SPC entre 1 e 180 dias.")
+                return self.registrar_carta(vinculo_id, data.isoformat(), prazo_dias, _con=con)
+            if data < date.fromisoformat(sugestoes[0]["carta_enviada_em"]):
+                raise ValueError("A data de inclusão no SPC deve ser igual ou posterior à data da carta.")
+            self.registrar_spc(vinculo_id, data.isoformat(), _con=con)
+
+    def registrar_carta(self, vinculo_id, data_envio, prazo_dias=PRAZO_CARTA_SPC_DIAS, _con=None):
+        data_spc=(date.fromisoformat(data_envio)+timedelta(days=prazo_dias)).isoformat()
+        with (nullcontext(_con) if _con is not None else self.conexao()) as con:
             alterado=con.execute("""UPDATE listagem_clientes SET etapa_cobranca='carta_enviada',
                 carta_enviada_em=?,encaminhar_spc_em=? WHERE id=?""",(data_envio,data_spc,vinculo_id))
             if not alterado.rowcount:
@@ -1333,9 +1426,9 @@ class Banco:
                  descricao, datetime.now().isoformat(timespec="seconds")))
             return True
 
-    def registrar_spc(self, vinculo_id, data_inclusao):
+    def registrar_spc(self, vinculo_id, data_inclusao, _con=None):
         date.fromisoformat(data_inclusao)
-        with self.conexao() as con:
+        with (nullcontext(_con) if _con is not None else self.conexao()) as con:
             cur=con.execute("""UPDATE listagem_clientes SET etapa_cobranca='spc',spc_incluido_em=?
                 WHERE id=?""",(data_inclusao,vinculo_id))
             if not cur.rowcount:

@@ -286,7 +286,7 @@ Item {
                 ToolTip.visible: hovered
                 ToolTip.delay: 450
                 ToolTip.text: "Abrir a aba Mensagens: modelos e regras por situação"
-                onClicked: backend.selecionarPagina(9)
+                onClicked: backend.selecionarPaginaPorChave("mensagens")
             }
             ModernButton {
                 objectName: "registrarCobrancaManualButton"

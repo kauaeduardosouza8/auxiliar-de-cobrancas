@@ -113,11 +113,12 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertEqual((desconhecido["dataExclusao"], desconhecido["origemExclusao"]), ("—", "Não informada"))
 
     def test_paginas_e_tema_sao_independentes(self):
-        self.assertEqual(len(self.backend.paginas), 10)
-        self.assertNotIn("acompanhamento", {pagina["key"] for pagina in self.backend.paginas})
+        self.assertEqual(len(self.backend.paginas), 8)
+        chaves = {pagina["key"] for pagina in self.backend.paginas}
+        self.assertTrue({"inicio", "atualizacoes", "acompanhamento"}.isdisjoint(chaves))
         self.assertIn("mensagens", {pagina["key"] for pagina in self.backend.paginas})
-        self.assertEqual([pagina["index"] for pagina in self.backend.paginas], list(range(10)))
-        self.backend.selecionarPagina(1)
+        self.assertEqual([pagina["index"] for pagina in self.backend.paginas], list(range(8)))
+        self.backend.selecionarPaginaPorChave("listagens")
         self.assertEqual(self.backend.tituloAtual, "Listagens")
         tema = self.backend.temaEscuro
         self.backend.alternarTema()
@@ -652,7 +653,7 @@ class InterfaceBackendTest(unittest.TestCase):
         outro.buscarClientes("FIXO")
         outro.selecionarCliente(cliente)
         outro.abrirListagem(lista)
-        outro.selecionarPagina(5)
+        outro.selecionarPaginaPorChave("spc")
         outro.atualizarPagamentos()
         outro.abrirCentralAcoes(vinculo)
         for registro in (outro.clientes[0], outro.clienteSelecionado, outro.clientesListagem[0],
@@ -2203,7 +2204,7 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertEqual(self.backend.operacionalRegistros, [])
 
         self.banco.registrar_carta(vinculo, "2026-07-22", 20)
-        self.backend.selecionarPagina(3)
+        self.backend.selecionarPaginaPorChave("cartas")
         self.backend.atualizarTudo()
 
         self.assertEqual(len(self.backend.clientes), 1)

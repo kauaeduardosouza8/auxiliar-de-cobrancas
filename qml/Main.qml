@@ -20,7 +20,8 @@ ApplicationWindow {
     property bool sessaoInicializada: false
     readonly property bool layoutCompacto: width < 1120 || height < 700
     readonly property bool layoutMuitoCompacto: width < 860 || height < 580
-    readonly property bool paginaOperacional: backend.paginaAtual >= 3 && backend.paginaAtual <= 5
+    readonly property string chavePagina: backend.paginas[backend.paginaAtual].key
+    readonly property bool paginaOperacional: ["cartas", "negociacoes", "spc"].includes(chavePagina)
     readonly property bool menuCompacto: menuRecolhido
     readonly property real larguraDisponivel: Screen.desktopAvailableWidth
     readonly property real alturaDisponivel: Screen.desktopAvailableHeight
@@ -56,6 +57,7 @@ ApplicationWindow {
         property int windowHeight: 800
         property bool maximized: false
         property int pageIndex: 0
+        property string pageKey: ""
         property bool sidebarCollapsed: false
         property int paymentsTab: 0
         property int listingsTab: 0
@@ -295,7 +297,6 @@ ApplicationWindow {
                     Layout.minimumWidth: 0
                     currentIndex: backend.paginaAtual
 
-                    DashboardPage { }
                     ListagensPage { id: listagensPage; onAbaClientesChanged: window.agendarSalvarSessao() }
                     PagamentosPage { id: pagamentosPage; objectName: "pagamentosPage"; onAbaChanged: window.agendarSalvarSessao() }
                     OperationalPage { id: cartasPage; moduleKey: "cartas" }
@@ -303,7 +304,6 @@ ApplicationWindow {
                     OperationalPage { id: spcPage; moduleKey: "spc" }
                     ClientesPage { }
                     IndicatorsPage { }
-                    UpdatesPage { }
                     MensagensPage { id: mensagensPage }
                 }
             }
@@ -355,8 +355,8 @@ ApplicationWindow {
                       "Ctrl+B — recolher ou expandir a navegação<br>" +
                       "Ctrl+R — atualizar os dados<br>" +
                       "Ctrl+↑ / Ctrl+↓ — mudar de área<br>" +
-                      "Alt+1 a Alt+9 — abrir uma área diretamente<br>" +
-                      "Alt+0 — Mensagens; Ctrl+S — salvar modelo ou regras<br>" +
+                      "Alt+1 a Alt+8 — abrir uma área diretamente<br>" +
+                      "Ctrl+S — salvar modelo ou regras em Mensagens<br>" +
                       "F6 / Shift+F6 — percorrer os controles<br><br>" +
                       "<b>LISTAS E PESQUISA</b><br>" +
                       "↑ / ↓ — selecionar a linha anterior ou seguinte<br>" +
@@ -402,8 +402,6 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+6"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(5) }
     Shortcut { sequence: "Alt+7"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(6) }
     Shortcut { sequence: "Alt+8"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(7) }
-    Shortcut { sequence: "Alt+9"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(8) }
-    Shortcut { sequence: "Alt+0"; context: Qt.ApplicationShortcut; enabled: !window.dialogoGlobalAberto; onActivated: backend.selecionarPagina(9) }
     function ciclarFoco(frente) {
         var atual = window.activeFocusItem
         if (!atual) {
@@ -419,7 +417,7 @@ ApplicationWindow {
         backend.selecionarPagina(backend.paginas[indice].index)
     }
     function atualizarDados() {
-        var listagemId = backend.paginaAtual === 1 && listagensPage.detalhe ? Number(backend.listagemAberta.id || 0) : 0
+        var listagemId = window.chavePagina === "listagens" && listagensPage.detalhe ? Number(backend.listagemAberta.id || 0) : 0
         listagensPage.preservarPosicaoAoAtualizar(function() {
             backend.atualizarTudo()
             if (listagemId > 0) backend.abrirListagem(listagemId)
@@ -439,7 +437,7 @@ ApplicationWindow {
     }
     function salvarSessao() {
         if (!window.sessaoInicializada) return
-        sessionSettings.pageIndex = backend.paginaAtual
+        sessionSettings.pageKey = window.chavePagina
         sessionSettings.sidebarCollapsed = window.menuRecolhido
         sessionSettings.paymentsTab = pagamentosPage.aba
         sessionSettings.listingsTab = listagensPage.abaClientes
@@ -471,7 +469,10 @@ ApplicationWindow {
         pagamentosPage.aba = Math.max(0, Math.min(4, sessionSettings.paymentsTab))
         listagensPage.abaClientes = Math.max(0, Math.min(2, sessionSettings.listingsTab))
         clientCenter.aba = Math.max(0, Math.min(4, sessionSettings.clientCenterTab))
-        backend.selecionarPagina(Math.max(0, Math.min(backend.paginas.length - 1, sessionSettings.pageIndex)))
+        // O índice antigo incluía Visão geral e Atualizações.
+        var paginasAntigas = ["listagens", "listagens", "pagamentos", "cartas", "negociacoes", "spc",
+                              "clientes", "indicadores", "listagens", "mensagens"]
+        backend.selecionarPaginaPorChave(sessionSettings.pageKey || paginasAntigas[sessionSettings.pageIndex] || "listagens")
         window.sessaoInicializada = true
 
         Qt.callLater(function() {

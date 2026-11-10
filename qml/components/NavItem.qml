@@ -73,14 +73,10 @@ Item {
                 c.lineCap = "round"
                 c.lineJoin = "round"
                 var k = root.iconKey
-                if (k === "inicio") {
-                    [[2,2],[11,2],[2,11],[11,11]].forEach(function(p){ c.strokeRect(p[0],p[1],5,5) })
-                } else if (k === "listagens") {
+                if (k === "listagens") {
                     c.strokeRect(3,2,12,14); c.beginPath(); c.moveTo(6,6); c.lineTo(12,6); c.moveTo(6,9); c.lineTo(12,9); c.moveTo(6,12); c.lineTo(11,12); c.stroke()
                 } else if (k === "pagamentos") {
                     c.beginPath(); c.arc(9,9,6.5,0,Math.PI*2); c.moveTo(5.5,9); c.lineTo(8,11.5); c.lineTo(12.8,6.5); c.stroke()
-                } else if (k === "atualizacoes") {
-                    c.beginPath(); c.arc(9,9,6.5,-0.3,Math.PI*1.65); c.moveTo(13.5,3.5); c.lineTo(15.5,3.8); c.lineTo(15.1,5.8); c.stroke()
                 } else if (k === "cartas") {
                     c.strokeRect(2,4,14,10); c.beginPath(); c.moveTo(2,5); c.lineTo(9,10); c.lineTo(16,5); c.stroke()
                 } else if (k === "negociacoes") {

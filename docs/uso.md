@@ -56,7 +56,7 @@ A interface possui temas escuro e claro. Use o botão no rodapé do menu lateral
 
 - `Ctrl + ↑/↓`: percorre as áreas da navegação.
 - `Ctrl + B`: recolhe ou restaura a barra de navegação lateral.
-- `Alt + 1` até `Alt + 0`: abre diretamente as dez áreas do menu.
+- `Alt + 1` a `Alt + 8`: abre diretamente as oito áreas do menu.
 - `Ctrl + Page Up/Page Down`: troca a aba interna ativa.
 - Setas `↑/↓`: percorrem as linhas da listagem aberta.
 - `Alt + ←/→`: troca os filtros dentro de uma listagem.
@@ -89,6 +89,9 @@ Ao abrir uma área ou trocar uma aba interna, a tabela visível recebe o foco au
 - Controle de negociação com valor total, valor e quantidade de parcelas, parcelas abertas e pagamentos anotados.
 - Grade operacional da listagem com atraso, etapa, agendamento e última mensagem.
 - Áreas exclusivas de navegação para **Cartas enviadas**, clientes em **Negociação** e em **SPC/Advocacia**.
+- Em **Cartas enviadas → Sugestões de envio**, cada cliente aparece uma vez ao completar quatro meses desde a data de referência da listagem em aberto mais antiga. Clientes em **Cartas enviadas** ou **SPC / Advocacia** ficam fora da fila. Use **Registrar envio** para informar a data da carta e o prazo para SPC.
+- Em **SPC / Advocacia → Sugestões de encaminhamento**, aparecem clientes de **Cartas enviadas** cuja listagem segue em aberto e cujo prazo para SPC já foi atingido. Use **Registrar inclusão** para informar a data e mover o registro para **Encaminhamentos registrados**.
+- Em ambas as filas, **Excluir sugestão** grava o descarte para aquela listagem e preserva o cadastro, o vínculo e o histórico. Uma sugestão pode surgir quando outra listagem do cliente passar a cumprir os critérios.
 - Em **Cartas enviadas**, selecione um registro e use **Retirar de Cartas** ou **Delete**. Após a confirmação, somente aquele vínculo volta para Cobrança, preservando cadastro, histórico, data da carta e situação nas listagens. O motivo é opcional e a retirada fica registrada no histórico. **Excluir da listagem** continua sendo uma ação independente; ela não retira o cliente de Cartas enviadas. Para retornar ao acompanhamento da carta, registre-a novamente pela Central.
 - A área **Listagens** separa automaticamente os registros em abas anuais, criando uma nova aba quando houver listagens de outro ano.
 - Identificadores coloridos na listagem: envelope dourado para carta enviada, círculo verde para negociação e losango vermelho para SPC/Advocacia.
@@ -120,7 +123,7 @@ Para testar sem misturar dados, configure `AUXILIAR_COBRANCAS_DADOS` e
 Sem essas variáveis, o código-fonte e o executável utilizam o mesmo banco oficial.
 
 Na tela de uma listagem, selecione o cliente e use o botão de envio ou `Shift+Enter`.
-O botão de configuração ao lado do WhatsApp abre a aba **Mensagens** (`Alt+0`).
+O botão de configuração ao lado do WhatsApp abre a aba **Mensagens** (`Alt+8`).
 Em **Modelos**, crie e nomeie estilos, ajuste os textos e insira campos automáticos
 no cursor. A prévia usa dados fictícios e permite simular cada situação, sem enviar
 ou registrar cobranças. Salve pelo botão ou por `Ctrl+S`. Textos já salvos são preservados;

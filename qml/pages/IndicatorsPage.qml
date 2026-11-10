@@ -119,7 +119,7 @@ Item {
     }
     function abrirListagemAtual() {
         if (!lista.currentItem) return
-        backend.selecionarPagina(1)
+        backend.selecionarPaginaPorChave("listagens")
         backend.abrirListagem(lista.currentItem.listagemId)
     }
 }

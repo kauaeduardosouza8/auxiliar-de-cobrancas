@@ -66,7 +66,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.backend.mensagem.connect(
             lambda titulo, texto, erro: self.mensagens_backend.append((titulo, texto, erro))
         )
-        self.backend.selecionarPagina(1)
+        self.backend.selecionarPaginaPorChave("listagens")
         self.engine = QQmlApplicationEngine()
         self.qml_warnings = []
         self.engine.warnings.connect(self.qml_warnings.extend)
@@ -78,7 +78,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             "\n".join(aviso.toString() for aviso in self.qml_warnings),
         )
         self._processar_eventos()
-        self.backend.selecionarPagina(1)
+        self.backend.selecionarPaginaPorChave("listagens")
         self._processar_eventos()
         self.backend.abrirListagem(self.listagem)
         self._processar_eventos()
@@ -118,23 +118,78 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         pagina = self.janela.findChild(QObject, "pagamentosPage")
         self.assertEqual(pagina.property("aba"), 0)
         for aba in (2, 4):
-            self.backend.selecionarPagina(2)
+            self.backend.selecionarPaginaPorChave("pagamentos")
             pagina.setProperty("aba", aba)
             self.janela.salvarSessao()
             # QtCore.Settings agrupa a persistência das propriedades em um timer.
             QTest.qWait(600)
             self.config.sync()
             self.assertEqual(int(self.config.value("Session/paymentsTab")), aba)
-            self.assertEqual(int(self.config.value("Session/pageIndex")), 2)
+            self.assertEqual(self.config.value("Session/pageKey"), "pagamentos")
             pagina.setProperty("aba", 0)
-            self.backend.selecionarPagina(1)
+            self.backend.selecionarPaginaPorChave("listagens")
             self.janela.restaurarSessao()
             self._processar_eventos()
-            self.assertEqual(self.backend.paginaAtual, 2)
+            self.assertEqual(self.backend.paginaAtual, 1)
             self.assertEqual(pagina.property("aba"), aba)
 
+    def test_registra_carta_e_spc_e_descarta_sugestao_pela_interface(self):
+        hoje = date.today()
+        lista = self.banco.criar_listagem("Listagem antiga", (hoje - timedelta(days=180)).isoformat())
+        self.banco.adicionar_cliente_listagem(lista, self.cliente_aberto)
+        antiga = self.banco.clientes_da_listagem(lista)[0]["vinculo_id"]
+        cliente_descartado = self.banco.salvar_cliente("SUG-2", "SEGUNDA SUGESTÃO")
+        self.banco.adicionar_cliente_listagem(lista, cliente_descartado)
+
+        def abrir_sugestoes(chave):
+            self.backend.selecionarPaginaPorChave(chave)
+            self._processar_eventos()
+            self.janela.findChild(QObject, "suggestionsTab_" + chave).click()
+            self._processar_eventos()
+            return self.janela.findChild(QObject, "operationalTable_" + chave)
+
+        tabela = abrir_sugestoes("cartas")
+        self.assertEqual(tabela.property("count"), 2)
+        self.assertFalse(self.janela.findChild(QObject, "operationalMembershipButton_cartas").property("visible"))
+        tabela.setProperty("currentIndex", 1)
+        self._processar_eventos()
+        self.janela.findChild(QObject, "dismissSuggestionButton_cartas").click()
+        dialogo = self.janela.findChild(QObject, "resolveSuggestionDialog_cartas")
+        self.assertTrue(dialogo.property("visible"))
+        QMetaObject.invokeMethod(dialogo, "accept")
+        QTest.qWait(220)
+        self._processar_eventos()
+        self.assertEqual(tabela.property("count"), 1)
+        self.assertEqual(len(self.banco.clientes_da_listagem(lista)), 2)
+
+        self.janela.findChild(QObject, "registerSuggestionButton_cartas").click()
+        self._processar_eventos()
+        self.assertTrue(dialogo.property("visible"))
+        envio = hoje - timedelta(days=26)
+        dialogo.findChild(QObject, "suggestionDateField_cartas").setProperty("text", envio.strftime("%d/%m/%Y"))
+        QMetaObject.invokeMethod(dialogo, "accept")
+        self._processar_eventos()
+        self.assertEqual(tabela.property("count"), 0, self.mensagens_backend)
+        self.janela.findChild(QObject, "feedbackGlobal").close()
+        QTest.qWait(220)
+        self.janela.findChild(QObject, "registeredRecordsTab_cartas").click()
+        self._processar_eventos()
+        self.assertEqual(tabela.property("count"), 1)
+
+        tabela = abrir_sugestoes("spc")
+        self.assertEqual(tabela.property("count"), 1)
+        self.janela.findChild(QObject, "registerSuggestionButton_spc").click()
+        dialogo = self.janela.findChild(QObject, "resolveSuggestionDialog_spc")
+        self.assertTrue(dialogo.property("visible"))
+        QMetaObject.invokeMethod(dialogo, "accept")
+        self._processar_eventos()
+        self.assertEqual(tabela.property("count"), 0)
+        self.assertEqual([item["vinculo_id"] for item in self.banco.painel_acompanhamento("spc")], [antiga])
+        self.assertEqual(self.banco.painel_acompanhamento("carta_enviada"), [])
+        self.assertEqual(self.qml_warnings, [])
+
     def test_importar_pagamentos_por_periodo_valida_datas_e_grava_apos_previa(self):
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
         self.janela.findChild(QObject, "importarPagamentosPorPeriodoButton").click()
         self._processar_eventos()
@@ -274,7 +329,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
                          if item["vinculo_id"] == self.vinculo_aberto)
         self.banco.classificar_pagamento_central(pagamento["pagamento_id"], "parcial")
         self.backend.atualizarPagamentos()
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         pagina_pagamentos = self.janela.findChild(QObject, "pagamentosPage")
         self.assertIsNotNone(pagina_pagamentos)
         pagina_pagamentos.setProperty("aba", 2)
@@ -365,7 +420,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
     def _abrir_nova_negociacao(self):
         self.backend.fecharListagem()
-        self.backend.selecionarPagina(4)
+        self.backend.selecionarPaginaPorChave("negociacoes")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_negociacoes')
         QMetaObject.invokeMethod(pagina.findChild(QObject, 'newNegotiationButton_negociacoes'), 'clicked')
@@ -520,7 +575,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
     def test_botao_excluir_da_listagem_em_cartas_preserva_etapa_e_permite_restaurar(self):
         self.banco.registrar_carta(self.vinculo_aberto, date.today().isoformat())
-        self.backend.selecionarPagina(3)
+        self.backend.selecionarPaginaPorChave("cartas")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, "operationalPage_cartas")
         tabela = self.janela.findChild(QObject, "operationalTable_cartas")
@@ -569,7 +624,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         outro = next(r['vinculo_id'] for r in self.banco.clientes_da_listagem(self.listagem)
                      if r['vinculo_id'] != self.vinculo_aberto)
         self.banco.registrar_carta(outro, '2026-08-02')
-        self.backend.selecionarPagina(3)
+        self.backend.selecionarPaginaPorChave("cartas")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_cartas')
         tabela = self.janela.findChild(QObject, 'operationalTable_cartas')
@@ -607,7 +662,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
     def test_retirada_cartas_falha_preserva_dialogo_motivo_e_alvo(self):
         self.banco.registrar_carta(self.vinculo_aberto, '2026-08-01')
-        self.backend.selecionarPagina(3)
+        self.backend.selecionarPaginaPorChave("cartas")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_cartas')
         pagina.abrirRetiradaCartaSelecionada()
@@ -628,7 +683,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
     def test_retirar_do_spc_confirma_e_preserva_vinculo(self):
         self.banco.registrar_spc(self.vinculo_aberto, '2026-08-01')
-        self.backend.selecionarPagina(5)
+        self.backend.selecionarPaginaPorChave("spc")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_spc')
         tabela = self.janela.findChild(QObject, 'operationalTable_spc')
@@ -699,7 +754,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.banco.salvar_negociacao(self.vinculo_aberto, 100, quantidade=2,
                                     primeiro_vencimento='2026-09-01', data_negociacao='2026-08-01')
         parcelas = self.banco.parcelas_negociacao(self.vinculo_aberto)
-        self.backend.selecionarPagina(4)
+        self.backend.selecionarPaginaPorChave("negociacoes")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_negociacoes')
         tabela = self.janela.findChild(QObject, 'operationalTable_negociacoes')
@@ -739,7 +794,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.banco.salvar_negociacao(self.vinculo_aberto, 100, quantidade=1,
                                     primeiro_vencimento='2026-09-01', data_negociacao='2026-08-01')
         parcela = self.banco.parcelas_negociacao(self.vinculo_aberto)[0]['id']
-        self.backend.selecionarPagina(4)
+        self.backend.selecionarPaginaPorChave("negociacoes")
         self.backend.abrirCentralAcoes(self.vinculo_aberto)
         self._processar_eventos()
         central = self.janela.findChild(QObject, 'clientCenter')
@@ -768,7 +823,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.banco.adicionar_cliente_listagem(self.listagem, outro)
         v2 = next(r['vinculo_id'] for r in self.banco.clientes_da_listagem(self.listagem) if r['cliente_id'] == outro)
         self.banco.salvar_negociacao(v2, 100, quantidade=1, primeiro_vencimento='2026-12-15')
-        self.backend.selecionarPagina(4); self._processar_eventos()
+        self.backend.selecionarPaginaPorChave("negociacoes"); self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_negociacoes')
         tabela = self.janela.findChild(QObject, 'operationalTable_negociacoes')
         cabecalho = self.janela.findChild(QObject, 'expectedInstallmentHeader_negociacoes')
@@ -780,8 +835,8 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         QMetaObject.invokeMethod(cabecalho, 'sortRequested'); self._processar_eventos()
         tabela.setProperty('currentIndex', 0); self._processar_eventos()
         self.assertEqual(pagina.property('selecionado'), self.vinculo_aberto)
-        for indice, chave in [(3, 'cartas'), (5, 'spc')]:
-            self.backend.selecionarPagina(indice); self._processar_eventos()
+        for chave in ('cartas', 'spc'):
+            self.backend.selecionarPaginaPorChave(chave); self._processar_eventos()
             self.assertFalse(self.janela.findChild(QObject, 'expectedInstallmentHeader_' + chave).property('visible'))
         self.assertEqual(self.qml_warnings, [])
 
@@ -789,9 +844,9 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         for largura, altura in [(1366, 768), (900, 640), (640, 480)]:
             self.janela.setWidth(largura)
             self.janela.setHeight(altura)
-            for indice, chave in [(3, 'cartas'), (4, 'negociacoes'), (5, 'spc')]:
+            for chave in ('cartas', 'negociacoes', 'spc'):
                 with self.subTest(tamanho=(largura, altura), pagina=chave):
-                    self.backend.selecionarPagina(indice)
+                    self.backend.selecionarPaginaPorChave(chave)
                     QTest.qWait(220)
                     self._processar_eventos()
                     pagina = self.janela.findChild(QObject, 'operationalPage_' + chave)
@@ -819,7 +874,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
     def test_negociacao_arquivamento_invalido_preserva_dialogo_e_alvo(self):
         self.banco.salvar_negociacao(self.vinculo_aberto, 100, quantidade=2,
                                     primeiro_vencimento='2026-09-01', data_negociacao='2026-08-01')
-        self.backend.selecionarPagina(4)
+        self.backend.selecionarPaginaPorChave("negociacoes")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_negociacoes')
         dialogo = pagina.findChild(QObject, 'negotiationArchiveDialog')
@@ -840,7 +895,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         for v in (self.vinculo_aberto, v2):
             self.banco.salvar_negociacao(v, 100, quantidade=2,
                                         primeiro_vencimento='2026-09-01', data_negociacao='2026-08-01')
-        self.backend.selecionarPagina(4)
+        self.backend.selecionarPaginaPorChave("negociacoes")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'operationalPage_negociacoes')
         tabela = self.janela.findChild(QObject, 'operationalTable_negociacoes')
@@ -1154,7 +1209,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
         botao.click()
         self._processar_eventos()
-        self.assertEqual(self.backend.paginaAtual, 9)
+        self.assertEqual(self.backend.paginaAtual, 7)
         self.assertTrue(pagina_mensagens.property("visible"))
         campo_padrao.setProperty("text", "Bom dia, {nome}. Mensagem configurada.")
         salvar.click()
@@ -1172,7 +1227,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             "Bom dia, {nome}. Mensagem configurada.",
         )
 
-        self.backend.selecionarPagina(1)
+        self.backend.selecionarPaginaPorChave("listagens")
         self._processar_eventos()
         botao_cobranca.click()
         self._processar_eventos()
@@ -1340,7 +1395,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertTrue(any(m["nome"] == "Lembrete pessoal" for m in recarregado.modelosWhatsApp))
 
     def test_excluir_modelo_confirma_preserva_rascunho_ao_cancelar_e_atualiza_tela(self):
-        self.backend.selecionarPagina(9)
+        self.backend.selecionarPaginaPorChave("mensagens")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, "mensagensPage")
         campo = self.janela.findChild(QObject, "mensagemWhatsAppPadraoField")
@@ -1387,7 +1442,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         seletor = self.janela.findChild(QObject, "modeloWhatsAppEditarCombo")
         indice = seletor.property("currentIndex")
         self.assertEqual(self.backend.modelosWhatsApp[indice]["id"], pagina.property("modeloId"))
-        self.backend.selecionarPagina(1)
+        self.backend.selecionarPaginaPorChave("listagens")
         self.janela.findChild(QObject, "abrirWhatsAppListagemButton").click()
         self._processar_eventos()
         self.assertEqual(self.pagina.property("modeloWhatsAppPreparado"), self.backend.modeloWhatsAppPadrao)
@@ -1396,7 +1451,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertEqual(self.qml_warnings, [])
 
     def test_excluir_modelo_falha_mantem_editor_e_desabilita_para_novo_ou_ultimo(self):
-        self.backend.selecionarPagina(9)
+        self.backend.selecionarPaginaPorChave("mensagens")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, "mensagensPage")
         campo = self.janela.findChild(QObject, "mensagemWhatsAppPadraoField")
@@ -1425,9 +1480,9 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertEqual(self.qml_warnings, [])
 
     def test_aba_mensagens_salva_regras_e_aplica_modelo_no_envio(self):
-        QTest.keyClick(self.janela, Qt.Key_0, Qt.AltModifier)
+        QTest.keyClick(self.janela, Qt.Key_8, Qt.AltModifier)
         self._processar_eventos()
-        self.assertEqual(self.backend.paginaAtual, 9)
+        self.assertEqual(self.backend.paginaAtual, 7)
         pagina = self.janela.findChild(QObject, "mensagensPage")
         pagina.setProperty("aba", 1)
         self._processar_eventos()
@@ -1460,12 +1515,12 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertEqual(self.qml_warnings, [])
 
     def test_aba_mensagens_preserva_rascunho_e_confirma_descarte(self):
-        self.backend.selecionarPagina(9)
+        self.backend.selecionarPaginaPorChave("mensagens")
         pagina = self.janela.findChild(QObject, "mensagensPage")
         campo = self.janela.findChild(QObject, "mensagemWhatsAppPadraoField")
         campo.setProperty("text", "Rascunho {nome}")
-        self.backend.selecionarPagina(1)
-        self.backend.selecionarPagina(9)
+        self.backend.selecionarPaginaPorChave("listagens")
+        self.backend.selecionarPaginaPorChave("mensagens")
         self.assertEqual(campo.property("text"), "Rascunho {nome}")
         self.janela.findChild(QObject, "novoModeloWhatsAppButton").click()
         self._processar_eventos()
@@ -1686,7 +1741,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertEqual(self.tabela.property("count"), 1)
         self.assertNotEqual(self.pagina.property("vinculoSelecionado"), self.vinculo_aberto)
         self.backend.buscarClientes("SEL-ABERTO")
-        self.backend.selecionarPagina(6)
+        self.backend.selecionarPaginaPorChave("clientes")
         QTest.qWait(100)
         self._processar_eventos()
         cadastro = self._item_visual("indicadorTelefoneCadastro")
@@ -1705,9 +1760,9 @@ class ListagensQmlSelectionTest(unittest.TestCase):
     def test_tooltip_do_indicador_funciona_sobre_a_linha_da_listagem(self):
         self.janela.show()
         QTest.qWait(80)
-        self.backend.selecionarPagina(0)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
-        self.backend.selecionarPagina(1)
+        self.backend.selecionarPaginaPorChave("listagens")
         self._processar_eventos()
         self.assertTrue(self.banco.registrar_pagamento_detectado(
             self.vinculo_aberto, "2026-07-20"))
@@ -1840,7 +1895,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
         QTest.keyClick(self.janela, Qt.Key_3, Qt.AltModifier)
         self._processar_eventos()
-        self.assertEqual(self.backend.paginaAtual, 1)
+        self.assertEqual(self.backend.tituloAtual, "Listagens")
         self.assertTrue(dialogo.property("visible"))
         dialogo.close()
 
@@ -1877,7 +1932,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         outro_vinculo = self.banco.clientes_da_listagem(outra_lista)[0]['vinculo_id']
         self.banco.excluir_da_listagem(outro_vinculo, 'Outro', 'Historico preservado')
         self.backend.buscarClientes('')
-        self.backend.selecionarPagina(6)
+        self.backend.selecionarPaginaPorChave("clientes")
         self.janela.setWidth(800)
         self.janela.setHeight(600)
         self.janela.show()
@@ -2176,7 +2231,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
         self.backend.atualizarPagamentos()
         pagamentos = {item["nome"]: item for item in self.backend.pagamentosPendentes}
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
 
         tabela = self.janela.findChild(QObject, "pagamentosPendentesTable")
@@ -2200,7 +2255,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         pagamento = next(item for item in self.banco.pagamentos_pendentes()
                          if item['vinculo_id'] == vinculo_mensal)
         self.backend.atualizarPagamentos()
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
 
         pagina = self.janela.findChild(QObject, 'pagamentosPage')
@@ -2231,7 +2286,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.backend.atualizarPagamentos()
         self.assertTrue(self.banco.classificar_pagamento_central(pid, 'total'))
         self.backend.atualizarPagamentos()
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'pagamentosPage')
         pagina.setProperty('aba', 4)
@@ -2278,7 +2333,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         pid = self.banco.pagamentos_pendentes()[0]['pagamento_id']
         self.banco.classificar_pagamento_central(pid, 'total')
         self.backend.atualizarPagamentos()
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
         pagina = self.janela.findChild(QObject, 'pagamentosPage')
         pagina.setProperty('aba', 4)
@@ -2329,7 +2384,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             pagamentos_por_referencia[referencia] = pagamento["pagamento_id"]
 
         self.backend.atualizarPagamentos()
-        self.backend.selecionarPagina(2)
+        self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()
 
         tabela = self.janela.findChild(QObject, "pagamentosPendentesTable")

@@ -39,7 +39,13 @@ não abre o WhatsApp e não exige que o cliente tenha telefone cadastrado.
 
 ## Personalização visual
 
-O botão **Aparência** no rodapé da navegação permite alternar entre os modos claro e escuro, escolher livremente a cor de destaque e definir a densidade compacta, padrão ou ampla das listagens. Todas as escolhas ficam salvas.
+O botão **Aparência** no rodapé da navegação permite escolher um tema e definir a densidade compacta, padrão ou ampla das listagens. O tema muda na hora e fica salvo para as próximas sessões.
+
+- **Padrão** mantém o visual original, com os modos claro e escuro e cor de destaque personalizável.
+- **Distrito Neon** usa carvão e lima elétrica, títulos em Consolas e molduras retas.
+- **Códice Real** usa pergaminho e vinho, navegação escura e títulos em Georgia.
+
+A preferência de modo e cor de destaque do tema **Padrão** é recuperada ao voltar a ele.
 Em **Aparência → Reordenar abas**, selecione uma aba, use **Subir** ou **Descer** e clique em **Salvar**. Para voltar à sequência original, use **Restaurar padrão** e salve.
 As cores dos textos são adaptadas ao tema para manter o contraste em painéis, campos, seleções e botões.
 
@@ -48,10 +54,6 @@ Os ícones da navegação usam desenhos vetoriais simples, tamanho e cor padroni
 O código-fonte e o executável utilizam o mesmo banco definitivo por meio de `app_paths.py`.
 
 Aplicação desktop local para organizar listagens de cobrança de crediário, importar os relatórios Excel do ERP e sugerir possíveis pagamentos para revisão manual. Os arquivos de pagamentos não inferem valores; valores são registrados somente nas negociações e parcelas informadas pelo operador. O sistema nunca exclui clientes automaticamente.
-
-## Aparência
-
-A interface possui temas escuro e claro. Use o botão no rodapé do menu lateral para alternar; a escolha fica salva para as próximas execuções.
 
 ## Navegação pelo teclado
 

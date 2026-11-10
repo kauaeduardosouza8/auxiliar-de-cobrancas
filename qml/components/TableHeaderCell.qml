@@ -15,12 +15,20 @@ Item {
     width: columnWidth
     height: 32
 
+    Rectangle {
+        anchors.fill: parent
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: Math.round(4 * backend.escalaCantos)
+        color: backend.cores.header
+    }
     Text {
         anchors.left: parent.left
+        anchors.leftMargin: backend.temaVisual === "padrao" ? 0 : 5
         anchors.right: resizeHandle.left
         anchors.verticalCenter: parent.verticalCenter
         text: root.label + (root.sorted ? (root.ascending ? "  ▲" : "  ▼") : "")
-        color: root.sorted ? backend.cores.accent : backend.cores.muted
+        color: root.sorted ? backend.cores.headerSorted : backend.cores.headerText
         font.pixelSize: 10
         font.weight: Font.Bold
         elide: Text.ElideRight

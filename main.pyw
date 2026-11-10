@@ -5,7 +5,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QTimer, QUrl
+from PySide6.QtCore import QSettings, QTimer, QUrl, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -72,6 +72,14 @@ def main():
             QMessageBox.critical(None, "Erro ao iniciar", f"Não foi possível abrir o banco oficial:\n{exc}")
         return 1
 
+    def atualizar_esquema_nativo():
+        esquema = Qt.ColorScheme.Unknown
+        if backend.temaVisual != "padrao":
+            esquema = Qt.ColorScheme.Dark if backend.temaEscuro else Qt.ColorScheme.Light
+        app.styleHints().setColorScheme(esquema)
+
+    backend.temaAlterado.connect(atualizar_esquema_nativo)
+    atualizar_esquema_nativo()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
     qml_principal = Path(__file__).resolve().parent / "qml" / "Main.qml"

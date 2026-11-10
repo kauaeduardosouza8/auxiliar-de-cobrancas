@@ -32,7 +32,7 @@ Item {
                 placeholderText: "Pesquisar cliente, código ou listagem"
                 color: backend.cores.text; placeholderTextColor: backend.cores.muted
                 leftPadding: 12
-                background: Rectangle { radius: 8; color: backend.cores.surface2; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.field; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
                 selectByMouse: true
                 Accessible.name: placeholderText
             }
@@ -42,7 +42,7 @@ Item {
                 Layout.preferredWidth: 185
                 model: ["Todos os pendentes", "Confirmados hoje"]
                 contentItem: Text { leftPadding: 10; rightPadding: 26; text: periodo.displayText; verticalAlignment: Text.AlignVCenter; color: backend.cores.text; font.pixelSize: 12; elide: Text.ElideRight }
-                background: Rectangle { radius: 8; color: backend.cores.surface2; border.width: 1; border.color: periodo.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: periodo.activeFocus ? backend.cores.accent : backend.cores.border }
                 indicator: Canvas {
                     x: periodo.width - 22; width: 10; height: 6
                     anchors.verticalCenter: parent.verticalCenter
@@ -106,7 +106,7 @@ Item {
                         objectName: "pagamentoTotalCliente_" + modelData.clienteId
                         width: lista.width
                         height: Math.max(backend.alturaLinha, detalhes.height + 12, nome.implicitHeight + 12)
-                        radius: 8
+                        radius: Math.round(8 * backend.escalaCantos)
                         color: lista.currentIndex === index ? backend.cores.selected : mouse.containsMouse ? backend.cores.surface2 : "transparent"
                         border.width: lista.currentIndex === index ? 1 : 0
                         border.color: backend.cores.accent
@@ -162,7 +162,7 @@ Item {
                 text: "Marcar como liberado"
                 enabled: lista.count > 0 && root.shortcutsEnabled && !backend.centralAberta
                 fillColor: backend.cores.accent; borderColor: backend.cores.accent
-                textColor: backend.temaEscuro ? "#10201d" : "white"
+                textColor: backend.cores.onAccent
                 onClicked: root.solicitarLiberacao()
                 ToolTip.visible: hovered
                 ToolTip.text: "Informar que o crédito já foi liberado no sistema e guardar a conferência no histórico"

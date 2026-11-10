@@ -32,10 +32,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 11
-        color: root.selected ? backend.cores.selected : mouse.containsMouse ? backend.cores.surface2 : "transparent"
+        radius: Math.round(11 * backend.escalaCantos)
+        color: root.selected ? backend.cores.navSelected : mouse.containsMouse ? backend.cores.navHover : "transparent"
         border.width: root.selected || root.activeFocus || root.keyboardCurrent ? 1 : 0
-        border.color: backend.cores.accent
+        border.color: backend.cores.navAccent
         Behavior on color { ColorAnimation { duration: 130 } }
     }
     Rectangle {
@@ -43,7 +43,7 @@ Item {
         width: 3
         height: Math.round(22 * root.escalaOrganica)
         radius: 2
-        color: backend.cores.accent
+        color: backend.cores.navAccent
         anchors.left: parent.left
         anchors.leftMargin: 3
         anchors.verticalCenter: parent.verticalCenter
@@ -51,13 +51,13 @@ Item {
     Rectangle {
         width: root.tamanhoIcone
         height: root.tamanhoIcone
-        radius: Math.round(8 * root.escalaOrganica)
+        radius: Math.round(8 * root.escalaOrganica * backend.escalaCantos)
         anchors.left: parent.left
         anchors.leftMargin: root.compact ? (parent.width-width)/2 : 10
         anchors.verticalCenter: parent.verticalCenter
         color: root.selected ? backend.cores.accentSoft : "transparent"
         border.width: 1
-        border.color: root.selected ? backend.cores.accent : backend.cores.border
+        border.color: root.selected ? backend.cores.navAccent : backend.cores.navBorder
         Canvas {
             id: iconCanvas
             anchors.centerIn: parent
@@ -67,7 +67,7 @@ Item {
             onPaint: {
                 var c = getContext("2d")
                 c.reset()
-                c.strokeStyle = root.selected ? backend.cores.accent : backend.cores.muted
+                c.strokeStyle = root.selected ? backend.cores.navAccent : backend.cores.navMuted
                 c.fillStyle = c.strokeStyle
                 c.lineWidth = 1.7
                 c.lineCap = "round"
@@ -109,8 +109,8 @@ Item {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
-        color: root.selected ? backend.cores.text : backend.cores.muted
-        font.family: "Segoe UI Variable"
+        color: root.selected ? backend.cores.navText : backend.cores.navMuted
+        font.family: backend.fonteTexto
         font.pixelSize: Math.round(13 * Math.max(1, Math.min(1.08, root.escalaOrganica)))
         font.weight: root.selected ? Font.DemiBold : Font.Medium
         elide: Text.ElideRight

@@ -134,6 +134,36 @@ class InterfaceBackend(QObject):
         "mensagens": "Modelos de mensagem e escolha automática por situação do cliente",
     }
     ETAPAS_SUGESTOES = {"cartas": "carta_enviada", "spc": "spc"}
+    TEMAS_VISUAIS = {
+        "padrao": {"nome": "Padrão"},
+        "distrito_neon": {
+            "nome": "Distrito Neon", "escuro": True, "fonte": "Consolas", "cantos": 0.12,
+            "cores": {
+                "bg": "#10121b", "surface": "#171820", "surface2": "#171820",
+                "field": "#242829", "border": "#455234", "text": "#f0f2de",
+                "muted": "#b0b5a6", "accent": "#c9fc62", "selected": "#455234",
+                "danger": "#ff969f", "success": "#b4dc91", "nav": "#15151b",
+                "onAccent": "#10121b", "title": "#c9fc62",
+                "header": "#c9fc62", "headerText": "#10121b", "headerSorted": "#10121b",
+                "rowAlternate": "#242829",
+            },
+        },
+        "codice_real": {
+            "nome": "Códice Real", "escuro": False, "fonte": "Georgia", "cantos": 0.32,
+            "cores": {
+                "bg": "#f3ead8", "surface": "#fffaee", "surface2": "#f3ead8",
+                "field": "#f0e1c4", "border": "#cbbba6", "text": "#2c221b",
+                "muted": "#645447", "accent": "#78392e", "selected": "#e9d5c4",
+                "danger": "#962f37", "success": "#306447", "nav": "#392725",
+                "navText": "#fffaee", "navMuted": "#e0cdbc", "navAccent": "#f0c8a9",
+                "navBorder": "#775d54", "navHover": "#503832", "navSelected": "#78392e",
+                "navButtonHover": "#503832",
+                "onAccent": "#fffaee", "header": "#f0e1c4",
+                "headerText": "#564437", "headerSorted": "#78392e",
+                "rowSelected": "#78392e", "onRowSelected": "#fffaee", "rowAlternate": "#f0e1c4",
+            },
+        },
+    }
 
     def __init__(self, banco, parent=None, config=None, abrir_url=None):
         super().__init__(parent)
@@ -145,6 +175,8 @@ class InterfaceBackend(QObject):
         self._pagina = 0
         self._paginas_ordenadas = self._ordenar_paginas(self.config.value("ordem_abas"))
         self._escuro = self.config.value("tema_escuro", True, type=bool)
+        tema_visual = self.config.value("tema_visual", "padrao", type=str)
+        self._tema_visual = tema_visual if tema_visual in self.TEMAS_VISUAIS else "padrao"
         self._destaque = self.config.value("cor_destaque", "#74c7b2")
         self._densidade = self.config.value("densidade", "compacta")
         self._mensagem_whatsapp_padrao = str(
@@ -277,24 +309,62 @@ class InterfaceBackend(QObject):
 
     @Property(bool, notify=temaAlterado)
     def temaEscuro(self):
-        return self._escuro
+        return self.TEMAS_VISUAIS[self._tema_visual].get("escuro", self._escuro)
+
+    @Property("QVariantList", constant=True)
+    def temasVisuais(self):
+        return [{"id": chave, "nome": tema["nome"]} for chave, tema in self.TEMAS_VISUAIS.items()]
+
+    @Property(str, notify=temaAlterado)
+    def temaVisual(self):
+        return self._tema_visual
+
+    @Property(str, notify=temaAlterado)
+    def fonteTitulos(self):
+        return self.TEMAS_VISUAIS[self._tema_visual].get("fonte", "Segoe UI Variable Display")
+
+    @Property(str, notify=temaAlterado)
+    def fonteTexto(self):
+        return "Segoe UI Variable" if self._tema_visual == "padrao" else "Segoe UI"
+
+    @Property(float, notify=temaAlterado)
+    def escalaCantos(self):
+        return self.TEMAS_VISUAIS[self._tema_visual].get("cantos", 1.0)
 
     @Property("QVariantMap", notify=personalizacaoAlterada)
     def cores(self):
-        destaque = QColor(self._destaque)
-        suave = QColor(destaque); suave.setAlpha(48 if self._escuro else 32)
-        if self._escuro:
-            return {
+        escuro = self.temaEscuro
+        if escuro:
+            paleta = {
                 "bg": "#0d1119", "surface": "#151b26", "surface2": "#1b2331",
                 "border": "#293346", "text": "#f4f7fb", "muted": "#9aa7bd",
-                "accent": destaque.name(), "accentSoft": suave.name(QColor.NameFormat.HexArgb), "selected": "#243449",
+                "selected": "#243449",
                 "danger": "#ff8b96", "success": "#79d5a7", "shadow": "#70000000",
             }
+        else:
+            paleta = {
+                "bg": "#edf1f6", "surface": "#ffffff", "surface2": "#f5f7fa",
+                "border": "#d8dee9", "text": "#202735", "muted": "#68758a",
+                "selected": "#e3ebf3",
+                "danger": "#b42334", "success": "#257a51", "shadow": "#24000000",
+            }
+        personalizadas = self.TEMAS_VISUAIS[self._tema_visual].get("cores", {})
+        paleta["accent"] = QColor(self._destaque).name()
+        paleta.update(personalizadas)
+        suave = QColor(paleta["accent"])
+        suave.setAlpha(48 if escuro else 32)
         return {
-            "bg": "#edf1f6", "surface": "#ffffff", "surface2": "#f5f7fa",
-            "border": "#d8dee9", "text": "#202735", "muted": "#68758a",
-            "accent": destaque.name(), "accentSoft": suave.name(QColor.NameFormat.HexArgb), "selected": "#e3ebf3",
-            "danger": "#b42334", "success": "#257a51", "shadow": "#24000000",
+            "accentSoft": suave.name(QColor.NameFormat.HexArgb),
+            "onAccent": "#10201d" if escuro else "#ffffff",
+            "title": paleta["text"], "field": paleta["surface2"],
+            "nav": paleta["surface"], "navText": paleta["text"], "navMuted": paleta["muted"],
+            "navAccent": paleta["accent"], "navBorder": paleta["border"],
+            "navHover": paleta["surface2"], "navSelected": paleta["selected"],
+            "navButtonHover": paleta["selected"],
+            "header": "transparent", "headerText": paleta["muted"], "headerSorted": paleta["accent"],
+            "rowSelected": paleta["selected"], "onRowSelected": "", "rowAlternate": "transparent",
+            **paleta,
+            "fieldPanel": paleta.get("field", paleta["surface"]),
         }
 
     @Property("QVariantList", notify=dadosAlterados)
@@ -507,7 +577,7 @@ class InterfaceBackend(QObject):
 
     @Property(str, notify=personalizacaoAlterada)
     def corDestaque(self):
-        return self._destaque
+        return self.cores["accent"]
 
     @Property(str, notify=personalizacaoAlterada)
     def densidade(self):
@@ -572,6 +642,8 @@ class InterfaceBackend(QObject):
 
     @Slot()
     def alternarTema(self):
+        if self._tema_visual != "padrao":
+            return
         self._escuro = not self._escuro
         self.config.setValue("tema_escuro", self._escuro)
         self.config.sync()
@@ -579,7 +651,19 @@ class InterfaceBackend(QObject):
         self.personalizacaoAlterada.emit()
 
     @Slot(str)
+    def definirTemaVisual(self, tema):
+        if tema not in self.TEMAS_VISUAIS or tema == self._tema_visual:
+            return
+        self._tema_visual = tema
+        self.config.setValue("tema_visual", tema)
+        self.config.sync()
+        self.temaAlterado.emit()
+        self.personalizacaoAlterada.emit()
+
+    @Slot(str)
     def definirCorDestaque(self, cor):
+        if self._tema_visual != "padrao":
+            return
         escolhida = QColor(cor)
         if not escolhida.isValid():
             return

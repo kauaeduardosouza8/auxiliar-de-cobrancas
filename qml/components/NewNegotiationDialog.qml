@@ -54,7 +54,7 @@ ResponsiveDialog {
         vencimento.text = dataAcordo.text
         busca.forceActiveFocus()
     }
-    background: Rectangle { radius: 12; color: backend.cores.surface; border.color: backend.cores.border }
+    background: Rectangle { radius: Math.round(12 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
     footer: DialogButtonBox {
         Button { objectName: "newNegotiationBack"; text: "Voltar"; visible: root.etapa > 0; onClicked: { root.etapa--; root.erro = "" } }
         Button { objectName: "newNegotiationCancel"; text: "Cancelar"; onClicked: root.close() }

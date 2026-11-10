@@ -193,7 +193,7 @@ Item {
                 placeholderTextColor: backend.cores.muted
                 selectByMouse: true
                 leftPadding: 14
-                background: Rectangle { radius: 10; color: backend.cores.surface; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(10 * backend.escalaCantos); color: backend.cores.fieldPanel; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
                 onTextChanged: root.filtro = text.toLocaleLowerCase()
             }
             TextField {
@@ -206,15 +206,15 @@ Item {
                 placeholderTextColor: backend.cores.muted
                 selectByMouse: true
                 leftPadding: 14
-                background: Rectangle { radius: 10; color: backend.cores.surface; border.width: buscaCliente.activeFocus ? 2 : 1; border.color: buscaCliente.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(10 * backend.escalaCantos); color: backend.cores.fieldPanel; border.width: buscaCliente.activeFocus ? 2 : 1; border.color: buscaCliente.activeFocus ? backend.cores.accent : backend.cores.border }
                 onTextChanged: root.filtroCliente = text.toLocaleLowerCase()
                 onAccepted: root.finalizarPesquisaCliente()
             }
             ColumnLayout {
                 visible: root.detalhe
                 spacing: 1
-                Text { text: backend.listagemAberta.nome || ""; color: backend.cores.text; font.family: "Segoe UI Variable"; font.pixelSize: 16; font.weight: Font.Bold }
-                Text { text: (backend.listagemAberta.referencia || "") + "  ·  " + backend.clientesListagem.length + " clientes"; color: backend.cores.muted; font.family: "Segoe UI Variable"; font.pixelSize: 11 }
+                Text { text: backend.listagemAberta.nome || ""; color: backend.cores.text; font.family: backend.fonteTexto; font.pixelSize: 16; font.weight: Font.Bold }
+                Text { text: (backend.listagemAberta.referencia || "") + "  ·  " + backend.clientesListagem.length + " clientes"; color: backend.cores.muted; font.family: backend.fonteTexto; font.pixelSize: 11 }
             }
             Item { Layout.fillWidth: true }
             ModernButton {
@@ -222,7 +222,7 @@ Item {
                 text: "Nova listagem"
                 fillColor: backend.cores.accent
                 borderColor: backend.cores.accent
-                textColor: backend.temaEscuro ? "#10201d" : "white"
+                textColor: backend.cores.onAccent
                 onClicked: novaListagem.open()
             }
             ModernButton {
@@ -398,7 +398,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 15
+            radius: Math.round(15 * backend.escalaCantos)
             color: backend.cores.surface
             border.width: 1
             border.color: backend.cores.border
@@ -436,21 +436,23 @@ Item {
                     required property int index
                     readonly property bool ehGrupo: modelData.grupo === true
                     property int listagemId: modelData.id
+                    readonly property string textoSelecionado: lista.currentIndex === index ? backend.cores.onRowSelected : ""
                     width: lista.width
                     height: ehGrupo ? 38 : 54
-                    radius: 10
-                    color: lista.currentIndex === index ? backend.cores.selected : mouse.containsMouse ? backend.cores.surface2 : "transparent"
+                    radius: Math.round(10 * backend.escalaCantos)
+                    color: lista.currentIndex === index ? backend.cores.rowSelected : mouse.containsMouse ? backend.cores.surface2
+                        : index % 2 && !ehGrupo ? backend.cores.rowAlternate : "transparent"
                     border.width: lista.currentIndex === index ? 1 : 0
-                    border.color: backend.cores.accent
+                    border.color: linha.textoSelecionado || backend.cores.accent
                     Row {
                         visible: !linha.ehGrupo
                         anchors.fill: parent; anchors.leftMargin: root.margemTabela; anchors.rightMargin: root.margemTabela; spacing: root.espacamentoColuna
-                        Text { width: root.colunaListagem(root.larguraNomeListagem); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: backend.cores.text; font.family: "Segoe UI Variable"; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        Text { width: root.colunaListagem(root.larguraReferencia); anchors.verticalCenter: parent.verticalCenter; text: modelData.referencia; color: backend.cores.muted; font.pixelSize: 12 }
-                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.abertos; color: backend.cores.accent; font.pixelSize: 12; font.weight: Font.Bold }
-                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.cobrados; color: backend.cores.text; font.pixelSize: 12 }
-                        Text { width: root.colunaListagem(root.larguraPagamentos); anchors.verticalCenter: parent.verticalCenter; text: "Detectados: " + modelData.detectados + "  ·  Totais: " + modelData.pagamentosTotais; color: modelData.detectados > 0 ? backend.cores.accent : backend.cores.text; font.pixelSize: 12; font.weight: modelData.detectados > 0 ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
-                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.total; color: backend.cores.text; font.pixelSize: 12 }
+                        Text { width: root.colunaListagem(root.larguraNomeListagem); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: linha.textoSelecionado || backend.cores.text; font.family: backend.fonteTexto; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { width: root.colunaListagem(root.larguraReferencia); anchors.verticalCenter: parent.verticalCenter; text: modelData.referencia; color: linha.textoSelecionado || backend.cores.muted; font.pixelSize: 12 }
+                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.abertos; color: linha.textoSelecionado || backend.cores.accent; font.pixelSize: 12; font.weight: Font.Bold }
+                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.cobrados; color: linha.textoSelecionado || backend.cores.text; font.pixelSize: 12 }
+                        Text { width: root.colunaListagem(root.larguraPagamentos); anchors.verticalCenter: parent.verticalCenter; text: "Detectados: " + modelData.detectados + "  ·  Totais: " + modelData.pagamentosTotais; color: linha.textoSelecionado || (modelData.detectados > 0 ? backend.cores.accent : backend.cores.text); font.pixelSize: 12; font.weight: modelData.detectados > 0 ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
+                        Text { width: root.colunaListagem(root.larguraNumero); anchors.verticalCenter: parent.verticalCenter; text: modelData.total; color: linha.textoSelecionado || backend.cores.text; font.pixelSize: 12 }
                     }
                     Text {
                         visible: linha.ehGrupo
@@ -459,7 +461,7 @@ Item {
                         anchors.rightMargin: root.margemTabela
                         verticalAlignment: Text.AlignVCenter
                         text: linha.ehGrupo ? (modelData.recente ? "" : modelData.expandido ? "-  " : "+  ") + modelData.titulo : ""
-                        color: backend.cores.muted
+                        color: linha.textoSelecionado || backend.cores.muted
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
@@ -520,13 +522,17 @@ Item {
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
+                    id: linhaCliente
+                    readonly property string textoSelecionado: clientes.currentIndex === index && !modelData.telefoneInvalido
+                        ? backend.cores.onRowSelected : ""
                     property int vinculoId: modelData.vinculoId
-                    width: clientes.width; height: backend.alturaLinha; radius: 9
+                    width: clientes.width; height: backend.alturaLinha; radius: Math.round(9 * backend.escalaCantos)
                     color: modelData.telefoneInvalido
                         ? root.corComAlpha(backend.cores.danger, clientes.currentIndex === index ? 0.28 : 0.18)
-                        : clientes.currentIndex === index ? backend.cores.selected
+                        : clientes.currentIndex === index ? backend.cores.rowSelected
                         : modelData.status === "Em aberto" && modelData.totalCobrancas > 0 ? root.corComAlpha(backend.cores.success, 0.16)
-                        : mouseCliente.containsMouse ? backend.cores.surface2 : "transparent"
+                        : mouseCliente.containsMouse ? backend.cores.surface2
+                        : index % 2 ? backend.cores.rowAlternate : "transparent"
                     border.width: modelData.telefoneInvalido ? 2 : clientes.currentIndex === index ? 1 : 0
                     border.color: modelData.telefoneInvalido ? backend.cores.danger : backend.cores.accent
                     Behavior on color { ColorAnimation { duration: 110 } }
@@ -542,15 +548,15 @@ Item {
                                 cliente: modelData
                             }
                         }
-                        Text { width: root.colunaCliente(root.larguraNome); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: backend.cores.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        Text { width: root.colunaCliente(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: backend.cores.muted; font.pixelSize: 12; elide: Text.ElideRight }
+                        Text { width: root.colunaCliente(root.larguraNome); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: linhaCliente.textoSelecionado || backend.cores.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { width: root.colunaCliente(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: linhaCliente.textoSelecionado || backend.cores.muted; font.pixelSize: 12; elide: Text.ElideRight }
                         Text {
                             objectName: "acompanhamentoClienteListagem"
                             visible: !root.mostrarExclusao
                             width: root.colunaCliente(root.larguraAcompanhamento)
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.situacaoAcompanhamento(modelData)
-                            color: root.corSituacaoAcompanhamento(modelData, text)
+                            color: linhaCliente.textoSelecionado || root.corSituacaoAcompanhamento(modelData, text)
                             font.pixelSize: 12
                             font.weight: modelData.agendadoIso ? Font.Bold : Font.Normal
                             elide: Text.ElideRight
@@ -558,14 +564,14 @@ Item {
                             ToolTip.visible: hoverAcompanhamento.hovered
                             ToolTip.text: "Enter ou duplo clique nesta coluna para abrir o calendário de agendamento"
                         }
-                        Text { width: root.colunaCliente(root.larguraCodigo); anchors.verticalCenter: parent.verticalCenter; text: modelData.codigo; color: backend.cores.text; font.pixelSize: 12 }
+                        Text { width: root.colunaCliente(root.larguraCodigo); anchors.verticalCenter: parent.verticalCenter; text: modelData.codigo; color: linhaCliente.textoSelecionado || backend.cores.text; font.pixelSize: 12 }
                         Text {
                             objectName: "dataExclusaoClienteListagem"
                             visible: root.mostrarExclusao
                             width: root.colunaCliente(root.larguraDataExclusao)
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.dataExclusao
-                            color: backend.cores.text
+                            color: linhaCliente.textoSelecionado || backend.cores.text
                             font.pixelSize: 12
                             elide: Text.ElideRight
                             HoverHandler { id: hoverDataExclusao }
@@ -578,8 +584,8 @@ Item {
                             width: root.colunaCliente(root.larguraOrigemExclusao)
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.origemExclusao
-                            color: modelData.origemExclusaoCodigo === "controle_pagamento" ? backend.cores.success
-                                : modelData.origemExclusaoCodigo === "manual" ? backend.cores.accent : backend.cores.muted
+                            color: linhaCliente.textoSelecionado || (modelData.origemExclusaoCodigo === "controle_pagamento" ? backend.cores.success
+                                : modelData.origemExclusaoCodigo === "manual" ? backend.cores.accent : backend.cores.muted)
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -657,7 +663,7 @@ Item {
                 Layout.fillWidth: true
                 placeholderText: "dd/mm/aaaa"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: backend.cores.border }
             }
             Text { id: erroDataListagem; visible: text.length > 0; color: backend.cores.danger; font.pixelSize: 11 }
         }
@@ -680,7 +686,7 @@ Item {
         preferredWidth: 680
         preferredHeight: 610
         title: "Prévia da cobrança no WhatsApp"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: ColumnLayout {
             spacing: 9
@@ -751,7 +757,7 @@ Item {
                     color: backend.cores.text
                     placeholderText: "Escreva a mensagem que será preparada no WhatsApp."
                     background: Rectangle {
-                        radius: 9
+                        radius: Math.round(9 * backend.escalaCantos)
                         color: backend.cores.surface2
                         border.width: 1
                         border.color: mensagemWhatsApp.activeFocus ? backend.cores.accent : backend.cores.border
@@ -861,14 +867,14 @@ Item {
                 placeholderText: "dd/mm/aaaa"
                 inputMask: "00/00/0000;_"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: dataAcompanhamentoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: dataAcompanhamentoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
                 onEditingFinished: root.sincronizarCalendarioComCampo()
             }
             Rectangle {
                 objectName: "calendarioAcompanhamentoListagem"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 250
-                radius: 10
+                radius: Math.round(10 * backend.escalaCantos)
                 color: backend.cores.surface2
                 border.width: 1
                 border.color: backend.cores.border
@@ -933,7 +939,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: model.day
                                 color: parent.dataIso === root.dataCalendarioSelecionada
-                                    ? (backend.temaEscuro ? "#10201d" : "white")
+                                    ? (backend.cores.onAccent)
                                     : backend.cores.text
                                 font.weight: parent.dataIso === root.dataCalendarioSelecionada ? Font.Bold : Font.Normal
                             }
@@ -959,7 +965,7 @@ Item {
                 Layout.fillWidth: true
                 placeholderText: "Valor prometido (opcional)"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: valorPrometidoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: valorPrometidoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             TextField {
                 id: observacaoAcompanhamentoListagem
@@ -967,7 +973,7 @@ Item {
                 Layout.fillWidth: true
                 placeholderText: "Observação do contato (opcional)"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: observacaoAcompanhamentoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: observacaoAcompanhamentoListagem.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -993,7 +999,7 @@ Item {
                     text: "Salvar agendamento"
                     fillColor: backend.cores.accent
                     borderColor: backend.cores.accent
-                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                    textColor: backend.cores.onAccent
                     onClicked: root.salvarAcompanhamentoAtual()
                 }
             }
@@ -1042,7 +1048,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 height: Math.min(150, amostraListagem.implicitHeight + 20)
-                radius: 9
+                radius: Math.round(9 * backend.escalaCantos)
                 color: backend.cores.surface2
                 border.width: 1
                 border.color: backend.cores.border
@@ -1065,7 +1071,7 @@ Item {
                 Layout.fillWidth: true
                 placeholderText: "Nome ou código do cliente"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: backend.cores.border }
                 onTextChanged: atrasoBuscaAdicionar.restart()
             }
             Timer { id: atrasoBuscaAdicionar; interval: 180; onTriggered: backend.buscarClientes(buscaClienteAdicionar.text) }
@@ -1081,7 +1087,7 @@ Item {
                     required property int index
                     width: listaAdicionar.width
                     height: 44
-                    radius: 8
+                    radius: Math.round(8 * backend.escalaCantos)
                     color: root.clienteAdicionarId === modelData.id ? backend.cores.selected : mouseAdicionar.containsMouse ? backend.cores.surface2 : "transparent"
                     Text { anchors.fill: parent; anchors.margins: 10; verticalAlignment: Text.AlignVCenter; text: modelData.nome + "  ·  " + modelData.codigo; color: backend.cores.text; elide: Text.ElideRight }
                     MouseArea { id: mouseAdicionar; anchors.fill: parent; hoverEnabled: true; onClicked: root.clienteAdicionarId = modelData.id; onDoubleClicked: { root.clienteAdicionarId = modelData.id; adicionarCliente.accept() } }
@@ -1109,7 +1115,7 @@ Item {
             ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 130
-                TextArea { id: observacaoExclusao; color: backend.cores.text; wrapMode: TextEdit.Wrap; background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border } }
+                TextArea { id: observacaoExclusao; color: backend.cores.text; wrapMode: TextEdit.Wrap; background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: backend.cores.border } }
             }
         }
         onOpened: observacaoExclusao.text = root.clienteSelecionadoObservacao

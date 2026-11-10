@@ -8,7 +8,7 @@ Rectangle {
     property string helper: ""
     property color markerColor: backend.cores.accent
     property bool compact: false
-    radius: 14
+    radius: Math.round(14 * backend.escalaCantos)
     color: backend.cores.surface
     border.width: 1
     border.color: backend.cores.border
@@ -25,7 +25,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: card.label.toUpperCase()
                 color: backend.cores.muted
-                font.family: "Segoe UI Variable"
+                font.family: backend.fonteTexto
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
@@ -33,7 +33,7 @@ Rectangle {
         Text {
             text: card.value
             color: backend.cores.text
-            font.family: "Segoe UI Variable Display"
+            font.family: backend.fonteTitulos
             font.pixelSize: card.compact ? 22 : 27
             font.weight: Font.Bold
         }
@@ -41,7 +41,7 @@ Rectangle {
             Layout.fillWidth: true
             text: card.helper
             color: backend.cores.muted
-            font.family: "Segoe UI Variable"
+            font.family: backend.fonteTexto
             font.pixelSize: 11
             elide: Text.ElideRight
         }

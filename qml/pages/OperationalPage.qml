@@ -147,7 +147,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     implicitHeight: 48
-                    radius: 9
+                    radius: Math.round(9 * backend.escalaCantos)
                     color: backend.cores.surface
                     border.width: 1
                     border.color: backend.cores.border
@@ -204,7 +204,7 @@ Item {
                 ToolTip.text: "Pesquisar por nome, CPF, código, cidade, observação ou listagem (Ctrl+F)"
                 color: backend.cores.text
                 placeholderTextColor: backend.cores.muted
-                background: Rectangle { radius: 10; color: backend.cores.surface; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(10 * backend.escalaCantos); color: backend.cores.fieldPanel; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
                 onTextChanged: root.filtro = text
             }
             ToolbarButton { visible: root.moduleKey !== "negociacoes"; text: "Atualizar"; onClicked: backend.carregarEtapaOperacional(root.moduleKey) }
@@ -214,7 +214,7 @@ Item {
                 text: "Nova negociação"
                 fillColor: backend.cores.accent
                 borderColor: backend.cores.accent
-                textColor: backend.temaEscuro ? "#10201d" : "white"
+                textColor: backend.cores.onAccent
                 ToolTip.visible: hovered
                 ToolTip.text: "Selecionar cliente, conferir listagens e criar um acordo (Insert)."
                 onClicked: novaNegociacao.open()
@@ -266,7 +266,7 @@ Item {
                     color: backend.cores.muted
                 }
                 background: Rectangle {
-                    radius: 8
+                    radius: Math.round(8 * backend.escalaCantos)
                     color: backend.cores.surface
                     border.color: filtroStatusNegociacao.activeFocus ? backend.cores.accent : backend.cores.border
                 }
@@ -295,7 +295,7 @@ Item {
                 text: root.moduleKey === "cartas" ? "Registrar envio" : "Registrar inclusão"
                 fillColor: backend.cores.accent
                 borderColor: backend.cores.accent
-                textColor: backend.temaEscuro ? "#10201d" : "white"
+                textColor: backend.cores.onAccent
                 onClicked: root.abrirResolucaoSugestao(false)
             }
             ToolbarButton {
@@ -306,13 +306,13 @@ Item {
                 textColor: backend.cores.danger
                 onClicked: root.abrirResolucaoSugestao(true)
             }
-            ToolbarButton { objectName: "operationalOpenCenter_" + root.moduleKey; enabled: root.selecionado > 0; text: "Abrir central"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"; onClicked: backend.abrirCentralAcoes(root.selecionado) }
+            ToolbarButton { objectName: "operationalOpenCenter_" + root.moduleKey; enabled: root.selecionado > 0; text: "Abrir central"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.cores.onAccent; onClicked: backend.abrirCentralAcoes(root.selecionado) }
         }
         Rectangle {
             objectName: "operationalTablePanel_" + root.moduleKey
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 15
+            radius: Math.round(15 * backend.escalaCantos)
             color: backend.cores.surface
             border.width: 1
             border.color: backend.cores.border
@@ -357,16 +357,19 @@ Item {
                         event.accepted = true
                     }
                     delegate: Rectangle {
+                        id: linhaOperacional
                         required property var modelData
                         required property int index
                         property int vinculoId: modelData.vinculoId
+                        readonly property bool selecionada: root.selecionado === vinculoId
+                        readonly property string textoSelecionado: selecionada ? backend.cores.onRowSelected : ""
                         width: tabela.width
                         height: backend.alturaLinha
-                        radius: 9
-                        color: root.selecionado === modelData.vinculoId
-                            ? backend.cores.selected
-                            : mouse.containsMouse ? backend.cores.surface2 : "transparent"
-                        border.width: root.selecionado === modelData.vinculoId ? 1 : 0
+                        radius: Math.round(9 * backend.escalaCantos)
+                        color: selecionada ? backend.cores.rowSelected
+                            : mouse.containsMouse ? backend.cores.surface2
+                            : index % 2 ? backend.cores.rowAlternate : "transparent"
+                        border.width: selecionada ? 1 : 0
                         border.color: backend.cores.accent
                         Row { anchors.fill: parent; anchors.leftMargin: 8; spacing: 8
                             Item { visible: root.exibirIndicadoresEReferencia; width: root.coluna(root.larguraIndicadores); height: parent.height; StatusIndicators { anchors.centerIn: parent; cliente: modelData } }
@@ -390,25 +393,25 @@ Item {
                                     anchors.leftMargin: alertaParcela.visible ? alertaParcela.width + 4 : 0
                                     verticalAlignment: Text.AlignVCenter
                                     text: modelData.nome
-                                    color: backend.cores.text
+                                    color: linhaOperacional.textoSelecionado || backend.cores.text
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
                             }
-                            Text { width: root.coluna(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: backend.cores.muted; elide: Text.ElideRight }
+                            Text { width: root.coluna(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: linhaOperacional.textoSelecionado || backend.cores.muted; elide: Text.ElideRight }
                             Text {
                                 visible: root.exibirIndicadoresEReferencia
                                 width: root.coluna(root.larguraReferencia)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.referencia + (modelData.statusCodigo === "excluido" ? "  ·  Excluído" : "")
-                                color: modelData.statusCodigo === "excluido" ? backend.cores.danger : backend.cores.text
+                                color: linhaOperacional.textoSelecionado || (modelData.statusCodigo === "excluido" ? backend.cores.danger : backend.cores.text)
                                 font.weight: modelData.statusCodigo === "excluido" ? Font.DemiBold : Font.Normal
                                 elide: Text.ElideRight
                             }
-                            Text { width: root.coluna(root.larguraDetalhe1); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe1; color: backend.cores.text; elide: Text.ElideRight }
-                            Text { width: root.coluna(root.larguraDetalhe2); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe2; color: backend.cores.accent; elide: Text.ElideRight }
-                            Text { objectName: "expectedInstallmentDate_" + modelData.vinculoId; visible: root.moduleKey === "negociacoes"; width: root.coluna(root.larguraParcelaEsperada); anchors.verticalCenter: parent.verticalCenter; text: modelData.parcelaEsperadaBr || "—"; color: backend.cores.text; elide: Text.ElideRight }
-                            Text { width: root.coluna(root.larguraObservacao); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe3 || "—"; color: backend.cores.muted; elide: Text.ElideRight }
+                            Text { width: root.coluna(root.larguraDetalhe1); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe1; color: linhaOperacional.textoSelecionado || backend.cores.text; elide: Text.ElideRight }
+                            Text { width: root.coluna(root.larguraDetalhe2); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe2; color: linhaOperacional.textoSelecionado || backend.cores.accent; elide: Text.ElideRight }
+                            Text { objectName: "expectedInstallmentDate_" + modelData.vinculoId; visible: root.moduleKey === "negociacoes"; width: root.coluna(root.larguraParcelaEsperada); anchors.verticalCenter: parent.verticalCenter; text: modelData.parcelaEsperadaBr || "—"; color: linhaOperacional.textoSelecionado || backend.cores.text; elide: Text.ElideRight }
+                            Text { width: root.coluna(root.larguraObservacao); anchors.verticalCenter: parent.verticalCenter; text: modelData.detalhe3 || "—"; color: linhaOperacional.textoSelecionado || backend.cores.muted; elide: Text.ElideRight }
                         }
                         MouseArea {
                             id: mouse
@@ -511,7 +514,7 @@ Item {
     ResponsiveDialog {
         id: arquivar
         objectName: "negotiationArchiveDialog"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         property int alvo: 0
         property bool restauracao: false
         property string resumo: ""
@@ -589,7 +592,7 @@ Item {
         preferredWidth: 530
         title: "Retirar de Cartas enviadas"
         standardButtons: Dialog.Save | Dialog.Cancel
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         contentItem: ColumnLayout {
             Text { Layout.fillWidth: true; text: retirarCarta.resumo; color: backend.cores.text; wrapMode: Text.WordWrap; font.bold: true }
             Text {
@@ -618,7 +621,7 @@ Item {
         preferredWidth: 550
         title: "Retirar do SPC / Advocacia"
         standardButtons: Dialog.Save | Dialog.Cancel
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         contentItem: ColumnLayout {
             Text { Layout.fillWidth: true; text: retirarSpc.resumo; color: backend.cores.text; wrapMode: Text.WordWrap; font.bold: true }
             Text {

@@ -87,7 +87,7 @@ Dialog {
     }
 
     background: Rectangle {
-        radius: 18
+        radius: Math.round(18 * backend.escalaCantos)
         color: backend.cores.bg
         border.width: 1
         border.color: backend.cores.border
@@ -124,7 +124,7 @@ Dialog {
             ModernButton {
                 Layout.fillWidth: true; Layout.minimumWidth: 28; Layout.maximumWidth: 72
                 leftPadding: 2; rightPadding: 2; text: "\uE710"; font.family: "Segoe Fluent Icons"; font.pixelSize: 18
-                fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"
+                fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.cores.onAccent
                 ToolTip.visible: hovered; ToolTip.delay: 450; ToolTip.text: "Registrar cobrança"
                 onClicked: confirmarCobranca.open()
             }
@@ -183,7 +183,7 @@ Dialog {
             Layout.leftMargin: 18
             Layout.rightMargin: 18
             implicitHeight: avisoCarta.implicitHeight + 18
-            radius: 10
+            radius: Math.round(10 * backend.escalaCantos)
             color: backend.cores.accentSoft
             border.width: 1
             border.color: backend.cores.accent
@@ -231,7 +231,7 @@ Dialog {
             Layout.leftMargin: 18
             Layout.rightMargin: 18
             Layout.bottomMargin: 18
-            radius: 14
+            radius: Math.round(14 * backend.escalaCantos)
             color: backend.cores.surface
             border.width: 1
             border.color: backend.cores.border
@@ -282,7 +282,7 @@ Dialog {
                                 required property var modelData
                                 width: cobrancas.width
                                 height: backend.alturaLinha
-                                radius: 8
+                                radius: Math.round(8 * backend.escalaCantos)
                                 color: root.cobrancaSelecionada === modelData.id ? backend.cores.selected : mouseCobranca.containsMouse ? backend.cores.surface2 : "transparent"
                                 Row { anchors.fill: parent; anchors.leftMargin: 8; spacing: 8
                                     Text { width: root.colunaCentral(cobrancas.width, 190, 0.36, 92); anchors.verticalCenter: parent.verticalCenter; text: modelData.momento; color: backend.cores.text; elide: Text.ElideRight }
@@ -320,7 +320,7 @@ Dialog {
                                 required property var modelData
                                 width: eventos.width
                                 height: backend.alturaLinha
-                                radius: 8
+                                radius: Math.round(8 * backend.escalaCantos)
                                 color: hoverEvento.containsMouse ? backend.cores.surface2 : "transparent"
                                 Row { anchors.fill: parent; anchors.leftMargin: 8; spacing: 8
                                     Text { width: root.colunaCentral(eventos.width, 170, 0.22, 76); anchors.verticalCenter: parent.verticalCenter; text: modelData.momento; color: backend.cores.muted; font.pixelSize: 11; elide: Text.ElideRight }
@@ -378,7 +378,7 @@ Dialog {
                                 required property int index
                                 width: promessas.width
                                 height: backend.alturaLinha
-                                radius: 8
+                                radius: Math.round(8 * backend.escalaCantos)
                                 color: root.promessaSelecionada === modelData.id ? backend.cores.selected : mousePromessa.containsMouse ? backend.cores.surface2 : "transparent"
                                 Row { anchors.fill: parent; anchors.leftMargin: 8; spacing: 8
                                     Text { width: root.colunaCentral(promessas.width, 120, 0.18, 62); anchors.verticalCenter: parent.verticalCenter; text: modelData.data; color: backend.cores.text; elide: Text.ElideRight }
@@ -448,7 +448,7 @@ Dialog {
                                     enabled: !root.negociacaoArquivada
                                     fillColor: backend.cores.accent
                                     borderColor: backend.cores.accent
-                                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                                    textColor: backend.cores.onAccent
                                     onClicked: negociacao.open()
                                 }
                             }
@@ -496,7 +496,7 @@ Dialog {
                                 required property int index
                                 width: listaParcelas.width
                                 height: backend.alturaLinha
-                                radius: 8
+                                radius: Math.round(8 * backend.escalaCantos)
                                 color: root.parcelaSelecionada === modelData.id ? backend.cores.selected : parcelaMouse.containsMouse ? backend.cores.surface2 : "transparent"
                                 border.width: root.parcelaSelecionada === modelData.id ? 1 : 0
                                 border.color: backend.cores.accent
@@ -582,7 +582,7 @@ Dialog {
         preferredWidth: 700
         preferredHeight: 540
         title: "Lembrete da parcela no WhatsApp"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: ColumnLayout {
             spacing: 8
@@ -618,7 +618,7 @@ Dialog {
                     color: backend.cores.text
                     wrapMode: TextEdit.Wrap
                     selectByMouse: true
-                    background: Rectangle { color: backend.cores.bg; radius: 8; border.color: backend.cores.border }
+                    background: Rectangle { color: backend.cores.bg; radius: Math.round(8 * backend.escalaCantos); border.color: backend.cores.border }
                 }
             }
             Text {
@@ -641,7 +641,7 @@ Dialog {
         objectName: "confirmarEnvioCobrancaParcelaDialog"
         preferredWidth: 560
         title: "Confirmar envio da cobrança"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         standardButtons: Dialog.Yes | Dialog.No
         contentItem: Text {
             text: "A mensagem foi realmente enviada para " + (root.lembreteParcela.nome || "")
@@ -700,7 +700,7 @@ Dialog {
                 placeholderText: "dd/mm/aaaa"
                 inputMask: "00/00/0000;_"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: dataAcompanhamento.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: dataAcompanhamento.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             Text {
                 id: erroDataAcompanhamento
@@ -718,7 +718,7 @@ Dialog {
                 visible: resultadoContato.currentText === "Prometeu pagamento"
                 placeholderText: "Valor prometido (opcional)"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: valorPrometido.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: valorPrometido.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             TextField {
                 id: observacaoAcompanhamento
@@ -726,7 +726,7 @@ Dialog {
                 Layout.fillWidth: true
                 placeholderText: "Observação do contato (opcional)"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: observacaoAcompanhamento.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: observacaoAcompanhamento.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -735,7 +735,7 @@ Dialog {
                 rowSpacing: 6
                 ModernButton { Layout.fillWidth: true; Layout.minimumWidth: 0; visible: (backend.centralCliente.agendadoPara || "").length > 0; text: "Limpar acompanhamento"; textColor: backend.cores.danger; onClicked: { if (backend.limparAcompanhamentoCentral()) acompanhamento.close() } }
                 ModernButton { Layout.fillWidth: true; Layout.minimumWidth: 0; text: "Cancelar"; onClicked: acompanhamento.close() }
-                ModernButton { Layout.fillWidth: true; Layout.minimumWidth: 0; objectName: "salvarAcompanhamentoButton"; text: "Salvar atualização"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"; onClicked: root.salvarAcompanhamento() }
+                ModernButton { Layout.fillWidth: true; Layout.minimumWidth: 0; objectName: "salvarAcompanhamentoButton"; text: "Salvar atualização"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.cores.onAccent; onClicked: root.salvarAcompanhamento() }
             }
         }
         onOpened: {
@@ -763,7 +763,7 @@ Dialog {
                 placeholderText: "dd/mm/aaaa"
                 inputMask: "00/00/0000;_"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: dataNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: dataNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             Text { text: "Valor prometido (opcional)"; color: backend.cores.muted }
             TextField {
@@ -772,7 +772,7 @@ Dialog {
                 Layout.fillWidth: true
                 placeholderText: "0,00"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: valorNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: valorNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             Text { text: "Observação (opcional)"; color: backend.cores.muted }
             TextField {
@@ -781,7 +781,7 @@ Dialog {
                 Layout.fillWidth: true
                 placeholderText: "Detalhes combinados com o cliente"
                 color: backend.cores.text
-                background: Rectangle { radius: 9; color: backend.cores.surface2; border.width: 1; border.color: observacaoNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
+                background: Rectangle { radius: Math.round(9 * backend.escalaCantos); color: backend.cores.field; border.width: 1; border.color: observacaoNovaPromessa.activeFocus ? backend.cores.accent : backend.cores.border }
             }
             Text {
                 id: erroNovaPromessa
@@ -800,7 +800,7 @@ Dialog {
                     text: "Salvar promessa"
                     fillColor: backend.cores.accent
                     borderColor: backend.cores.accent
-                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                    textColor: backend.cores.onAccent
                     onClicked: root.salvarNovaPromessa()
                 }
             }
@@ -890,7 +890,7 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: statusExclusao.implicitHeight + 16
-                radius: 8
+                radius: Math.round(8 * backend.escalaCantos)
                 color: backend.cores.accentSoft
                 border.width: 1
                 border.color: backend.cores.border
@@ -1031,7 +1031,7 @@ Dialog {
     ResponsiveDialog {
         id: negociacao
         objectName: "clientNegotiationDialog"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         preferredWidth: 640
         title: Object.keys(backend.centralNegociacao).length ? "Ajustar negociação" : "Criar negociação"
         standardButtons: Dialog.NoButton
@@ -1074,7 +1074,7 @@ Dialog {
     ResponsiveDialog {
         id: editarParcela
         objectName: "clientInstallmentDialog"
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         property int alvoParcela: 0
         preferredWidth: 470
         title: root.parcelaSelecionada > 0 ? "Editar parcela" : "Nova parcela"
@@ -1119,7 +1119,7 @@ Dialog {
         preferredWidth: 500
         title: "Agendar pagamento da parcela"
         standardButtons: Dialog.NoButton
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         onAboutToShow: {
             parcelaId = root.parcelaSelecionada
             dataAgendamentoParcela.text = root.parcelaAtual.agendadoBr || root.hojeBr()
@@ -1161,7 +1161,7 @@ Dialog {
         preferredWidth: 440
         title: "Cancelar agendamento"
         standardButtons: Dialog.Yes | Dialog.No
-        background: Rectangle { color: backend.cores.surface; radius: 12; border.color: backend.cores.border }
+        background: Rectangle { color: backend.cores.surface; radius: Math.round(12 * backend.escalaCantos); border.color: backend.cores.border }
         contentItem: Text { text: "Cancelar o agendamento desta parcela? O vencimento e o histórico serão preservados."; color: backend.cores.text; wrapMode: Text.WordWrap }
         onAccepted: if (backend.cancelarAgendamentoParcelaCentral(agendamentoParcela.parcelaId)) agendamentoParcela.close()
     }

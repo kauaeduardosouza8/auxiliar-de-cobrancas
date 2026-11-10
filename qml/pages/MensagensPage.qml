@@ -101,7 +101,7 @@ Pane {
                         Layout.fillWidth: true
                         Basic.ComboBox {
                             palette.dark: backend.cores.muted
-                            background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                            background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                             id: seletor
                             objectName: "modeloWhatsAppEditarCombo"
                             Layout.fillWidth: true
@@ -118,7 +118,7 @@ Pane {
                         }
                     }
                     Basic.TextField {
-                        background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                        background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                         id: nomeModelo
                         objectName: "nomeModeloWhatsAppField"
                         Layout.fillWidth: true
@@ -137,7 +137,7 @@ Pane {
                         Layout.fillWidth: true
                         Basic.ComboBox {
                             palette.dark: backend.cores.muted
-                            background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                            background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                             id: campo
                             objectName: "campoMensagemCombo"
                             Layout.fillWidth: true
@@ -170,7 +170,7 @@ Pane {
                                 Layout.preferredHeight: 220
                                 clip: true
                                 Basic.TextArea {
-                                    background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                                    background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                                     id: editor
                                     objectName: "mensagemWhatsAppPadraoField"
                                     wrapMode: TextEdit.Wrap
@@ -190,7 +190,7 @@ Pane {
                                 Layout.preferredHeight: 220
                                 clip: true
                                 Basic.TextArea {
-                                    background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                                    background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                                     objectName: "previaModeloMensagemField"
                                     text: root.previa.ok ? root.previa.texto : root.previa.erro
                                     color: root.previa.ok ? backend.cores.text : backend.cores.danger
@@ -207,7 +207,7 @@ Pane {
                         Text { text: "Simular situação:"; color: backend.cores.muted }
                         Basic.ComboBox {
                             palette.dark: backend.cores.muted
-                            background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                            background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                             id: exemplo
                             objectName: "situacaoPreviaMensagemCombo"
                             Layout.fillWidth: true
@@ -249,7 +249,7 @@ Pane {
                             implicitHeight: regraLayout.implicitHeight + 20
                             color: backend.cores.surface
                             border.color: backend.cores.border
-                            radius: 10
+                            radius: Math.round(10 * backend.escalaCantos)
                             GridLayout {
                                 id: regraLayout
                                 anchors.fill: parent
@@ -276,7 +276,7 @@ Pane {
                                 }
                                 Basic.ComboBox {
                                     palette.dark: backend.cores.muted
-                                    background: Rectangle { radius: 8; color: backend.cores.surface; border.color: backend.cores.border }
+                                    background: Rectangle { radius: Math.round(8 * backend.escalaCantos); color: backend.cores.fieldPanel; border.color: backend.cores.border }
                                     objectName: "regraMensagem_" + modelData.id
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
@@ -368,7 +368,7 @@ Pane {
         background: Rectangle {
             color: backend.cores.surface
             border.color: backend.cores.border
-            radius: 12
+            radius: Math.round(12 * backend.escalaCantos)
         }
         contentItem: Text {
             text: "Excluir o modelo ‘" + excluirModelo.alvoNome + "’? Esta ação não pode ser desfeita."

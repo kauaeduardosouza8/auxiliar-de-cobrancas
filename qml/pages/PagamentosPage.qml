@@ -46,7 +46,7 @@ Item {
                 onClicked: selecionarPeriodo.open()
             }
             ModernButton {
-                text: "Importar"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.temaEscuro ? "#10201d" : "white"
+                text: "Importar"; fillColor: backend.cores.accent; borderColor: backend.cores.accent; textColor: backend.cores.onAccent
                 onClicked: { seletorArquivo.inicio = ""; seletorArquivo.fim = ""; seletorArquivo.open() }
                 ToolTip.visible: hovered; ToolTip.text: "Importar planilha com a data no nome do arquivo"
             }
@@ -103,7 +103,7 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true; Layout.fillHeight: true
-            radius: 15; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
+            radius: Math.round(15 * backend.escalaCantos); color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
             StackLayout {
                 anchors.fill: parent; anchors.margins: 12; currentIndex: root.aba
                 PaymentTable { id: pendentes; objectName: "pagamentosPendentesTable"; rows: backend.pagamentosPendentes; shortcutsEnabled: !root.dialogoAberto; onOpenClient: vinculoId => backend.abrirCentralAcoes(vinculoId); onClassify: (id,nome,tipo) => root.confirmarClassificacao(id,nome,tipo) }
@@ -130,7 +130,7 @@ Item {
                             onVisibleChanged: if (visible) Qt.callLater(function() { historico.forceActiveFocus() })
                             delegate: Rectangle {
                                 required property var modelData; required property int index
-                                width: historico.width; height: backend.alturaLinha; radius: 9
+                                width: historico.width; height: backend.alturaLinha; radius: Math.round(9 * backend.escalaCantos)
                                 color: historico.currentIndex===index ? backend.cores.selected : hover.containsMouse ? backend.cores.surface2 : "transparent"
                                 border.width: historico.currentIndex===index ? 1 : 0; border.color: backend.cores.accent
                                 Row { anchors.fill: parent; anchors.leftMargin: 12; spacing: 8
@@ -254,7 +254,7 @@ Item {
                     objectName: "escolherPlanilhaPorPeriodoButton"
                     text: "Escolher planilha"
                     fillColor: backend.cores.accent; borderColor: backend.cores.accent
-                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                    textColor: backend.cores.onAccent
                     onClicked: selecionarPeriodo.escolherArquivo()
                 }
             }
@@ -294,7 +294,7 @@ Item {
         preferredWidth: 500
         title: "Confirmar cliente liberado"
         padding: 20
-        background: Rectangle { radius: 12; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border }
+        background: Rectangle { radius: Math.round(12 * backend.escalaCantos); color: backend.cores.fieldPanel; border.width: 1; border.color: backend.cores.border }
         header: Text {
             text: confirmarLiberacao.title
             padding: 20; bottomPadding: 0
@@ -310,7 +310,7 @@ Item {
                 ModernButton {
                     text: "Confirmar liberação"
                     fillColor: backend.cores.accent; borderColor: backend.cores.accent
-                    textColor: backend.temaEscuro ? "#10201d" : "white"
+                    textColor: backend.cores.onAccent
                     onClicked: confirmarLiberacao.accept()
                 }
             }
@@ -360,7 +360,7 @@ Item {
                     + "\nRegistros: " + (backend.previewImportacao.quantidade || 0)
                 color: backend.cores.text; wrapMode: Text.WordWrap; font.pixelSize: 12
             }
-            Rectangle { width: parent.width; height: Math.min(150,amostra.implicitHeight+20); radius: 9; color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border
+            Rectangle { width: parent.width; height: Math.min(150,amostra.implicitHeight+20); radius: Math.round(9 * backend.escalaCantos); color: backend.cores.surface2; border.width: 1; border.color: backend.cores.border
                 Text { id: amostra; anchors.fill: parent; anchors.margins: 10; text: backend.previewImportacao.amostra || ""; color: backend.cores.muted; wrapMode: Text.WordWrap; font.pixelSize: 11 }
             }
         }

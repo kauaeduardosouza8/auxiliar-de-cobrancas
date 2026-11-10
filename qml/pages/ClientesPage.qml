@@ -35,7 +35,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredWidth: 620
             Layout.minimumWidth: 0
-            radius: 15; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
+            radius: Math.round(15 * backend.escalaCantos); color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; spacing: 8
                 RowLayout {
@@ -46,13 +46,13 @@ Item {
                         placeholderText: "Buscar por nome ou código..."
                         color: backend.cores.text; placeholderTextColor: backend.cores.muted
                         leftPadding: 13; selectByMouse: true
-                        background: Rectangle { radius: 10; color: backend.cores.surface2; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
+                        background: Rectangle { radius: Math.round(10 * backend.escalaCantos); color: backend.cores.field; border.width: busca.activeFocus ? 2 : 1; border.color: busca.activeFocus ? backend.cores.accent : backend.cores.border }
                         onTextChanged: atrasoPesquisa.restart()
                     }
                     Rectangle {
                         implicitWidth: totalClientesTexto.implicitWidth + 22
                         implicitHeight: 34
-                        radius: 9
+                        radius: Math.round(9 * backend.escalaCantos)
                         color: backend.cores.surface2
                         border.width: 1
                         border.color: backend.cores.border
@@ -87,12 +87,16 @@ Item {
                     Keys.onReturnPressed: if (currentItem) backend.selecionarCliente(currentItem.clienteId)
                     Keys.onEnterPressed: if (currentItem) backend.selecionarCliente(currentItem.clienteId)
                     delegate: Rectangle {
+                        id: linhaCadastro
                         required property var modelData
                         required property int index
                         property int clienteId: modelData.id
-                        width: lista.width; height: backend.alturaLinha; radius: 9
-                        color: lista.currentIndex === index ? backend.cores.selected : mouse.containsMouse ? backend.cores.surface2 : "transparent"
-                        border.width: lista.currentIndex === index ? 1 : 0; border.color: backend.cores.accent
+                        readonly property bool selecionada: lista.currentIndex === index
+                        readonly property string textoSelecionado: selecionada ? backend.cores.onRowSelected : ""
+                        width: lista.width; height: backend.alturaLinha; radius: Math.round(9 * backend.escalaCantos)
+                        color: selecionada ? backend.cores.rowSelected : mouse.containsMouse ? backend.cores.surface2
+                            : index % 2 ? backend.cores.rowAlternate : "transparent"
+                        border.width: selecionada ? 1 : 0; border.color: backend.cores.accent
                         Row {
                             z: 1
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
@@ -107,10 +111,10 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     cliente: ({somenteTelefoneFixo: modelData.somenteTelefoneFixo})
                                 }
-                                Text { width: Math.max(0, parent.width - (flagTelefone.visible ? flagTelefone.width + parent.spacing : 0)); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: backend.cores.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                Text { width: Math.max(0, parent.width - (flagTelefone.visible ? flagTelefone.width + parent.spacing : 0)); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: linhaCadastro.textoSelecionado || backend.cores.text; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight }
                             }
-                            Text { width: root.coluna(root.larguraCodigo); anchors.verticalCenter: parent.verticalCenter; text: modelData.codigo; color: backend.cores.text; font.pixelSize: 11 }
-                            Text { width: root.coluna(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: backend.cores.muted; font.pixelSize: 11; elide: Text.ElideRight }
+                            Text { width: root.coluna(root.larguraCodigo); anchors.verticalCenter: parent.verticalCenter; text: modelData.codigo; color: linhaCadastro.textoSelecionado || backend.cores.text; font.pixelSize: 11 }
+                            Text { width: root.coluna(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: linhaCadastro.textoSelecionado || backend.cores.muted; font.pixelSize: 11; elide: Text.ElideRight }
                         }
                         MouseArea {
                             id: mouse
@@ -136,7 +140,7 @@ Item {
             Layout.preferredWidth: root.temCliente ? 360 : 0
             Layout.minimumWidth: 0
             visible: root.temCliente
-            radius: 15; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
+            radius: Math.round(15 * backend.escalaCantos); color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
             Behavior on Layout.preferredWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 16; spacing: 10
@@ -183,7 +187,7 @@ Item {
                         required property var modelData
                         required property int index
                         property int vinculoId: modelData.vinculoId
-                        width: vinculos.width; height: 68; radius: 10
+                        width: vinculos.width; height: 68; radius: Math.round(10 * backend.escalaCantos)
                         color: vinculos.currentIndex === index || hover.containsMouse ? backend.cores.selected : backend.cores.surface2
                         border.width: 1; border.color: vinculos.currentIndex === index ? backend.cores.accent : backend.cores.border
                         Column { anchors.fill: parent; anchors.margins: 10; spacing: 3

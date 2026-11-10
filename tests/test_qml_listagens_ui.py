@@ -1879,6 +1879,39 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self._processar_eventos()
         self.assertEqual(self.backend.paginaAtual, 2)
 
+    def test_seletor_aplica_os_tres_temas_sem_trocar_de_aba(self):
+        self.backend.selecionarPaginaPorChave("cartas")
+        titulo = self.janela.findChild(QObject, "tituloPagina")
+        sidebar = self.janela.findChild(QObject, "navigationSidebar")
+        self.janela.findChild(QObject, "abrirAparencia").click()
+        QTest.qWait(180)
+        seletor = self.janela.findChild(QObject, "seletorTemaVisual")
+        modo = self.janela.findChild(QObject, "alternarModoPadrao")
+        self.assertTrue(modo.property("visible"))
+        modo.click()
+        self.assertFalse(self.backend.temaEscuro)
+        seletor.forceActiveFocus()
+        for indice, (tema, fonte, fundo, navega) in enumerate([
+            ("distrito_neon", "Consolas", "#10121b", "#15151b"),
+            ("codice_real", "Georgia", "#f3ead8", "#392725"),
+        ], start=1):
+            QTest.keyClick(self.janela, Qt.Key_Down)
+            self._processar_eventos()
+            self.assertEqual(seletor.property("currentIndex"), indice)
+            self.assertEqual(self.backend.temaVisual, tema)
+            self.assertEqual(titulo.property("font").family(), fonte)
+            self.assertEqual(self.janela.property("color"), QColor(fundo))
+            self.assertEqual(sidebar.property("color"), QColor(navega))
+            self.assertFalse(modo.property("visible"))
+            self.assertEqual(self.backend.chavePaginaAtual, "cartas")
+        QTest.keyClick(self.janela, Qt.Key_Up)
+        QTest.keyClick(self.janela, Qt.Key_Up)
+        self._processar_eventos()
+        self.assertEqual(self.backend.temaVisual, "padrao")
+        self.assertFalse(self.backend.temaEscuro)
+        self.assertTrue(modo.property("visible"))
+        self.assertEqual(self.qml_warnings, [])
+
     def test_ordem_das_abas_persiste_e_os_atalhos_seguem_a_barra_lateral(self):
         self.janela.setWidth(640)
         self.janela.setHeight(480)

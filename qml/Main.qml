@@ -15,6 +15,22 @@ ApplicationWindow {
     visible: true
     title: "Auxiliar de Cobranças"
     color: backend.cores.bg
+    readonly property bool temaPersonalizado: backend.temaVisual !== "padrao"
+
+    Binding {
+        when: window.temaPersonalizado
+        window.palette.window: backend.cores.surface
+        window.palette.windowText: backend.cores.text
+        window.palette.base: backend.cores.field
+        window.palette.alternateBase: backend.cores.surface2
+        window.palette.text: backend.cores.text
+        window.palette.button: backend.cores.surface
+        window.palette.buttonText: backend.cores.text
+        window.palette.highlight: backend.cores.accent
+        window.palette.highlightedText: backend.cores.onAccent
+        window.palette.placeholderText: backend.cores.muted
+        window.palette.accent: backend.cores.accent
+    }
 
     property bool menuRecolhido: false
     property bool sessaoInicializada: false
@@ -106,10 +122,10 @@ ApplicationWindow {
                 : Math.min(244, Math.max(184, window.width * 0.27))
             Layout.minimumWidth: Layout.preferredWidth
             Layout.maximumWidth: Layout.preferredWidth
-            radius: 18
-            color: backend.cores.surface
+            radius: Math.round(18 * backend.escalaCantos)
+            color: backend.cores.nav
             border.width: 1
-            border.color: backend.cores.border
+            border.color: backend.cores.navBorder
             clip: true
             Behavior on Layout.preferredWidth { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
@@ -123,21 +139,24 @@ ApplicationWindow {
                     Layout.preferredHeight: 56
                     spacing: 10
                     Rectangle {
-                        width: 36; height: 36; radius: 11
+                        width: 36; height: 36; radius: Math.round(11 * backend.escalaCantos)
                         color: backend.cores.accent
-                        Text { anchors.centerIn: parent; text: "AC"; color: backend.temaEscuro ? "#10201d" : "white"; font.family: "Segoe UI Variable"; font.pixelSize: 11; font.weight: Font.Bold }
+                        Text { anchors.centerIn: parent; text: "AC"; color: backend.cores.onAccent; font.family: backend.fonteTexto; font.pixelSize: 11; font.weight: Font.Bold }
                     }
                     ColumnLayout {
                         visible: !window.menuCompacto
                         Layout.fillWidth: true
                         spacing: 0
-                        Text { text: "Auxiliar"; color: backend.cores.text; font.family: "Segoe UI Variable Display"; font.pixelSize: 16; font.weight: Font.Bold }
-                        Text { text: "COBRANÇAS"; color: backend.cores.muted; font.family: "Segoe UI Variable"; font.pixelSize: 9; font.weight: Font.DemiBold }
+                        Text { text: "Auxiliar"; color: backend.cores.navText; font.family: backend.fonteTitulos; font.pixelSize: 16; font.weight: Font.Bold }
+                        Text { text: "COBRANÇAS"; color: backend.cores.navMuted; font.family: backend.fonteTexto; font.pixelSize: 9; font.weight: Font.DemiBold }
                     }
                     ModernButton {
                         Layout.preferredWidth: 34
                         visible: !window.menuCompacto
                         text: "‹"
+                        textColor: backend.cores.navText
+                        borderColor: backend.cores.navBorder
+                        hoverColor: backend.cores.navButtonHover
                         leftPadding: 0; rightPadding: 0
                         onClicked: window.menuRecolhido = true
                     }
@@ -149,8 +168,8 @@ ApplicationWindow {
                     Layout.topMargin: 8
                     Layout.bottomMargin: 3
                     text: "NAVEGAÇÃO"
-                    color: backend.cores.muted
-                    font.family: "Segoe UI Variable"
+                    color: backend.cores.navMuted
+                    font.family: backend.fonteTexto
                     font.pixelSize: 9
                     font.weight: Font.Bold
                 }
@@ -207,6 +226,9 @@ ApplicationWindow {
                     objectName: "abrirAparencia"
                     Layout.fillWidth: true
                     text: window.menuCompacto ? "AP" : "Aparência"
+                    textColor: backend.cores.navText
+                    borderColor: backend.cores.navBorder
+                    hoverColor: backend.cores.navButtonHover
                     onClicked: aparencia.open()
                     ToolTip.visible: hovered && window.menuCompacto
                     ToolTip.text: "Personalizar interface"
@@ -216,6 +238,9 @@ ApplicationWindow {
                     visible: window.menuCompacto
                     Layout.fillWidth: true
                     text: "›"
+                    textColor: backend.cores.navText
+                    borderColor: backend.cores.navBorder
+                    hoverColor: backend.cores.navButtonHover
                     onClicked: window.menuRecolhido = false
                     ToolTip.visible: hovered
                     ToolTip.text: "Expandir menu"
@@ -225,8 +250,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.margins: 8
                     text: "Banco oficial · dados locais"
-                    color: backend.cores.muted
-                    font.family: "Segoe UI Variable"
+                    color: backend.cores.navMuted
+                    font.family: backend.fonteTexto
                     font.pixelSize: 9
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -237,7 +262,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
-            radius: 18
+            radius: Math.round(18 * backend.escalaCantos)
             color: backend.cores.surface2
             border.width: 1
             border.color: backend.cores.border
@@ -256,9 +281,10 @@ ApplicationWindow {
                         spacing: 1
                         Text {
                             Layout.fillWidth: true
+                            objectName: "tituloPagina"
                             text: backend.tituloAtual
-                            color: backend.cores.text
-                            font.family: "Segoe UI Variable Display"
+                            color: backend.cores.title
+                            font.family: backend.fonteTitulos
                             font.pixelSize: 22
                             font.weight: Font.Bold
                             elide: Text.ElideRight
@@ -271,13 +297,13 @@ ApplicationWindow {
                             visible: !window.layoutMuitoCompacto && !window.paginaOperacional
                             text: backend.subtituloAtual
                             color: backend.cores.muted
-                            font.family: "Segoe UI Variable"
+                            font.family: backend.fonteTexto
                             font.pixelSize: 12
                         }
                     }
                     ModernButton { text: window.layoutMuitoCompacto ? "Atualizar" : "Atualizar  Ctrl+R"; onClicked: window.atualizarDados() }
                     Rectangle {
-                        width: 36; height: 36; radius: 11
+                        width: 36; height: 36; radius: Math.round(11 * backend.escalaCantos)
                         visible: !window.layoutMuitoCompacto
                         color: backend.cores.accentSoft
                         border.width: 1; border.color: backend.cores.accent
@@ -288,7 +314,7 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; height: 1; color: backend.cores.border }
+                Rectangle { Layout.fillWidth: true; height: 1; color: window.temaPersonalizado ? backend.cores.accent : backend.cores.border }
 
                 StackLayout {
                     id: paginas

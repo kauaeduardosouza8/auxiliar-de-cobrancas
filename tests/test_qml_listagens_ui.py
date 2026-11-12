@@ -150,6 +150,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
         tabela = abrir_sugestoes("cartas")
         self.assertEqual(tabela.property("count"), 2)
+        self.assertEqual(self._item_visual(f"operationalClientCode_{antiga}").property("text"), "SEL-ABERTO")
         self.assertFalse(self.janela.findChild(QObject, "operationalMembershipButton_cartas").property("visible"))
         tabela.setProperty("currentIndex", 1)
         self._processar_eventos()
@@ -178,6 +179,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
 
         tabela = abrir_sugestoes("spc")
         self.assertEqual(tabela.property("count"), 1)
+        self.assertEqual(self._item_visual(f"operationalClientCode_{antiga}").property("text"), "SEL-ABERTO")
         self.janela.findChild(QObject, "registerSuggestionButton_spc").click()
         dialogo = self.janela.findChild(QObject, "resolveSuggestionDialog_spc")
         self.assertTrue(dialogo.property("visible"))
@@ -838,6 +840,40 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         for chave in ('cartas', 'spc'):
             self.backend.selecionarPaginaPorChave(chave); self._processar_eventos()
             self.assertFalse(self.janela.findChild(QObject, 'expectedInstallmentHeader_' + chave).property('visible'))
+        self.assertEqual(self.qml_warnings, [])
+
+    def test_coluna_codigo_operacional_exibe_codigo_erp_e_ordena(self):
+        cliente = self.banco.salvar_cliente("00027", "Z OUTRO CLIENTE")
+        self.banco.adicionar_cliente_listagem(self.listagem, cliente)
+        outro_vinculo = next(item["vinculo_id"] for item in self.banco.clientes_da_listagem(self.listagem)
+                             if item["cliente_id"] == cliente)
+
+        for chave in ("cartas", "spc", "negociacoes"):
+            with self.subTest(pagina=chave):
+                for vinculo in (self.vinculo_aberto, outro_vinculo):
+                    if chave == "cartas":
+                        self.banco.registrar_carta(vinculo, "2026-08-01")
+                    elif chave == "spc":
+                        self.banco.registrar_spc(vinculo, "2026-08-26")
+                    else:
+                        self.banco.salvar_negociacao(vinculo, 100, quantidade=1, primeiro_vencimento="2026-12-15")
+
+                self.backend.selecionarPaginaPorChave(chave)
+                self._processar_eventos()
+                pagina = self.janela.findChild(QObject, f"operationalPage_{chave}")
+                tabela = pagina.findChild(QObject, f"operationalTable_{chave}")
+                cabecalho = pagina.findChild(QObject, f"operationalCodeHeader_{chave}")
+                celula = self._item_visual(f"operationalClientCode_{outro_vinculo}", tabela)
+                self.assertTrue(cabecalho.property("visible"))
+                self.assertEqual(cabecalho.property("label"), "CÓDIGO")
+                self.assertEqual(celula.property("text"), "00027")
+                self.assertEqual(celula.width(), cabecalho.width())
+
+                for primeiro in (outro_vinculo, self.vinculo_aberto):
+                    QMetaObject.invokeMethod(cabecalho, "sortRequested")
+                    self._processar_eventos()
+                    tabela.setProperty("currentIndex", 0)
+                    self.assertEqual(pagina.property("selecionado"), primeiro)
         self.assertEqual(self.qml_warnings, [])
 
     def test_cabecalhos_operacionais_compactos_mantem_controles_e_espaco_da_tabela(self):

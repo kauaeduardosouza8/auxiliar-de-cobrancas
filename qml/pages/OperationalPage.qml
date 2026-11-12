@@ -25,6 +25,7 @@ Item {
         || retirarSpc.visible || confirmarRetiradaSpc.visible || novaNegociacao.visible || resolverSugestao.visible
     property int larguraIndicadores: backend.larguraColuna("operacional_indicadores", 150)
     property int larguraNome: backend.larguraColuna("operacional_nome", 300)
+    property int larguraCodigo: backend.larguraColuna("operacional_codigo", 100)
     property int larguraCidade: backend.larguraColuna("operacional_cidade", 140)
     property int larguraReferencia: backend.larguraColuna("operacional_referencia", 120)
     property int larguraDetalhe1: backend.larguraColuna("operacional_detalhe1", 150)
@@ -32,10 +33,15 @@ Item {
     property int larguraObservacao: backend.larguraColuna("operacional_observacao", 240)
     property int larguraParcelaEsperada: backend.larguraColuna("negociacoes_parcela_esperada", 170)
     readonly property bool exibirIndicadoresEReferencia: moduleKey !== "negociacoes"
-    readonly property int espacamentoColunas: exibirIndicadoresEReferencia ? 48 : 40
+    readonly property int espacamentoColunas: exibirIndicadoresEReferencia ? 56 : 48
+    readonly property int larguraMinimaCodigo: 52
+    readonly property int larguraFlexivelCodigo: Math.max(0, larguraCodigo - larguraMinimaCodigo)
     readonly property real larguraTabelaBase: larguraNome + larguraCidade + larguraDetalhe1 + larguraDetalhe2 + larguraObservacao
         + (exibirIndicadoresEReferencia ? larguraIndicadores + larguraReferencia : larguraParcelaEsperada) + espacamentoColunas
-    readonly property real escalaTabela: Math.min(1, Math.max(0.1, (width - 28 - espacamentoColunas) / Math.max(1, larguraTabelaBase - espacamentoColunas)))
+        + larguraMinimaCodigo + larguraFlexivelCodigo
+    readonly property real escalaTabela: Math.min(1, Math.max(0.1,
+        (width - 28 - espacamentoColunas - larguraMinimaCodigo) / Math.max(1, larguraTabelaBase - espacamentoColunas - larguraMinimaCodigo)))
+    readonly property int larguraExibidaCodigo: larguraMinimaCodigo + Math.round(larguraFlexivelCodigo * escalaTabela)
     property string ordem: "nome"
     property bool ascendente: true
     property var linhas: {
@@ -325,6 +331,17 @@ Item {
                     spacing: 8
                     TableHeaderCell { visible: root.exibirIndicadoresEReferencia; label: "INDICADORES"; settingsKey: "operacional_indicadores"; columnWidth: root.coluna(root.larguraIndicadores); sortable: false; onResized: value=>root.larguraIndicadores=value }
                     TableHeaderCell { label: "CLIENTE"; settingsKey: "operacional_nome"; columnWidth: root.coluna(root.larguraNome); sorted: root.ordem==="nome"; ascending: root.ascendente; onResized: value=>root.larguraNome=value; onSortRequested: root.trocarOrdem("nome") }
+                    TableHeaderCell {
+                        objectName: "operationalCodeHeader_" + root.moduleKey
+                        label: "CÓDIGO"
+                        settingsKey: "operacional_codigo"
+                        columnWidth: root.larguraExibidaCodigo
+                        minimumWidth: root.larguraMinimaCodigo
+                        sorted: root.ordem === "codigo"
+                        ascending: root.ascendente
+                        onResized: value => root.larguraCodigo = value
+                        onSortRequested: root.trocarOrdem("codigo")
+                    }
                     TableHeaderCell { label: "CIDADE"; settingsKey: "operacional_cidade"; columnWidth: root.coluna(root.larguraCidade); sorted: root.ordem==="cidade"; ascending: root.ascendente; onResized: value=>root.larguraCidade=value; onSortRequested: root.trocarOrdem("cidade") }
                     TableHeaderCell { visible: root.exibirIndicadoresEReferencia; label: "REFERÊNCIA"; settingsKey: "operacional_referencia"; columnWidth: root.coluna(root.larguraReferencia); sorted: root.ordem==="referenciaIso"; ascending: root.ascendente; onResized: value=>root.larguraReferencia=value; onSortRequested: root.trocarOrdem("referenciaIso") }
                     TableHeaderCell { label: root.tituloDetalhe1(); settingsKey: "operacional_detalhe1"; columnWidth: root.coluna(root.larguraDetalhe1); sorted: root.ordem==="detalhe1Ordem"; ascending: root.ascendente; onResized: value=>root.larguraDetalhe1=value; onSortRequested: root.trocarOrdem("detalhe1Ordem") }
@@ -397,6 +414,15 @@ Item {
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
+                            }
+                            Text {
+                                objectName: "operationalClientCode_" + modelData.vinculoId
+                                width: root.larguraExibidaCodigo
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.codigo
+                                color: linhaOperacional.textoSelecionado || backend.cores.text
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
                             }
                             Text { width: root.coluna(root.larguraCidade); anchors.verticalCenter: parent.verticalCenter; text: modelData.cidade; color: linhaOperacional.textoSelecionado || backend.cores.muted; elide: Text.ElideRight }
                             Text {

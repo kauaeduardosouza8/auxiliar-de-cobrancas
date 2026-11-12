@@ -1371,6 +1371,7 @@ class InterfaceBackend(QObject):
             "agendadoIso": item.get("agendado_para") or "",
             "agendadoBr": self._data_br(item.get("agendado_para")),
             "agendamentoObservacao": item.get("agendamento_observacao") or "",
+            "agendamentoDesconsiderado": bool(item.get("agendamento_desconsiderado")),
             "acompanhamento": self._situacao_acompanhamento(item),
             **self._indicadores_telefone(item),
             "motivoExclusao": item.get("motivo_exclusao") or "",
@@ -2730,7 +2731,7 @@ class InterfaceBackend(QObject):
 
     @staticmethod
     def _situacao_acompanhamento(item, agora=None):
-        if item.get("agendado_para"):
+        if item.get("agendado_para") and not item.get("agendamento_desconsiderado"):
             return InterfaceBackend._data_br(item.get("agendado_para"))
         ultima_cobranca = item.get("ultima_cobranca") or ""
         ultimo_resultado_em = item.get("ultimo_resultado_em") or ""

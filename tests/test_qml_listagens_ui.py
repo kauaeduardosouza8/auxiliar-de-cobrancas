@@ -1193,6 +1193,9 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             "SEM-TELEFONE", "CLIENTE SEM TELEFONE"
         )
         self.banco.adicionar_cliente_listagem(self.listagem, cliente_sem_telefone)
+        vinculo_sem_telefone = next(item["vinculo_id"] for item in self.banco.clientes_da_listagem(self.listagem)
+                                    if item["cliente_id"] == cliente_sem_telefone)
+        self.banco.salvar_promessa(vinculo_sem_telefone, "2026-08-20")
         self.backend.atualizar()
         self.backend.abrirListagem(self.listagem)
         self._processar_eventos()
@@ -1200,8 +1203,10 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.pagina.setProperty("filtroCliente", "cliente sem telefone")
         self._processar_eventos()
         vinculo_alvo = self.pagina.property("vinculoSelecionado")
-        self.assertGreater(vinculo_alvo, 0)
+        self.assertEqual(vinculo_alvo, vinculo_sem_telefone)
         self.assertEqual(self.pagina.property("clienteSelecionadoNome"), "CLIENTE SEM TELEFONE")
+        celula = self._item_visual("acompanhamentoClienteListagem", self.tabela.property("currentItem"))
+        self.assertEqual(celula.property("text"), "20/08/2026")
 
         botao = self.janela.findChild(QObject, "registrarCobrancaManualButton")
         dialogo_manual = self.janela.findChild(QObject, "confirmarCobrancaManualListagem")
@@ -1226,6 +1231,8 @@ class ListagensQmlSelectionTest(unittest.TestCase):
             if item["vinculoId"] == vinculo_alvo
         )
         self.assertEqual(registro["totalCobrancas"], 1)
+        celula = self._item_visual("acompanhamentoClienteListagem", self.tabela.property("currentItem"))
+        self.assertEqual(celula.property("text"), "Em aguardo")
         self.assertEqual(self.urls_abertas, [])
         self.assertEqual(self.pagina.property("vinculoSelecionado"), vinculo_alvo)
         self.assertFalse(dialogo_manual.property("visible"))

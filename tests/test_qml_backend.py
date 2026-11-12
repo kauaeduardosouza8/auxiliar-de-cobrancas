@@ -777,10 +777,16 @@ class InterfaceBackendTest(unittest.TestCase):
         self.backend.abrirListagem(listagem)
         vinculo = self.backend.clientesListagem[0]["vinculoId"]
 
+        data_agendada = "2026-07-30"
+        self.banco.salvar_promessa(vinculo, data_agendada)
+        self.backend.abrirListagem(listagem)
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "30/07/2026")
+
         self.backend.registrarCobrancaListagem(vinculo)
         registro = self.backend.clientesListagem[0]
         self.assertEqual(registro["totalCobrancas"], 1)
         self.assertEqual(registro["acompanhamento"], "Em aguardo")
+        self.assertEqual(self.banco.promessas_cliente(cliente)[0]["status"], "aguardando")
 
         momento_antigo = (datetime.now() - timedelta(hours=25)).isoformat(timespec="seconds")
         with self.banco.conexao() as con:
@@ -792,6 +798,10 @@ class InterfaceBackendTest(unittest.TestCase):
         registro = self.backend.clientesListagem[0]
         self.assertEqual(registro["acompanhamento"], "Solicitou retorno")
         self.assertEqual(registro["ultimoResultado"], "Solicitou retorno")
+
+        self.banco.salvar_promessa(vinculo, data_agendada)
+        self.backend.abrirListagem(listagem)
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "30/07/2026")
 
     def test_whatsapp_normaliza_telefone_abre_link_e_nao_registra_so_ao_abrir(self):
         cliente = self.banco.salvar_cliente(
@@ -1207,6 +1217,11 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertIn("02/09/2026", nova["mensagem"])
         self.assertTrue(self.backend.abrirWhatsAppListagem(vinculo, nova["mensagem"], "", nova["modeloId"]))
         self.assertEqual(self.banco.historico_cobrancas(cliente), [])
+        self.backend.atualizar()
+        self.backend.abrirListagem(lista)
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "02/09/2026")
+        self.assertTrue(self.backend.confirmarEnvioWhatsAppListagem(vinculo))
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "Em aguardo")
 
     def test_confirmacao_whatsapp_preserva_snapshot_e_nao_altera_outras_listagens(self):
         cliente, vinculos = self._cenario_modelos_whatsapp()
@@ -2157,12 +2172,16 @@ class InterfaceBackendTest(unittest.TestCase):
         self.banco.registrar_resultado_contato(vinculo, "Atendeu", "Retornar depois")
         self.banco.salvar_promessa(vinculo, "2026-07-30", observacao="Confirmado")
         self.banco.marcar_cobranca_enviada(vinculo)
-        with self.banco.conexao() as con:
-            cobranca_id = con.execute(
-                "SELECT id FROM cobrancas_enviadas WHERE vinculo_id=?", (vinculo,)
-            ).fetchone()[0]
+        self.banco.marcar_cobranca_enviada(vinculo)
+        recente, anterior = self.banco.historico_cobrancas(cliente)
+        self.backend.atualizar()
 
-        self.assertTrue(self.banco.excluir_cobranca(cobranca_id))
+        self.assertTrue(self.banco.excluir_cobranca(recente["id"]))
+        self.backend.abrirListagem(listagem)
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "Em aguardo")
+        self.assertTrue(self.banco.excluir_cobranca(anterior["id"]))
+        self.backend.abrirListagem(listagem)
+        self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "30/07/2026")
 
         with self.banco.conexao() as con:
             registro = con.execute(

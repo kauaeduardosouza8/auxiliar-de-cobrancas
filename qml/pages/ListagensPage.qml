@@ -559,7 +559,7 @@ Item {
                             text: root.situacaoAcompanhamento(modelData)
                             color: linhaCliente.textoSelecionado || root.corSituacaoAcompanhamento(modelData, text)
                             font.pixelSize: 12
-                            font.weight: modelData.agendadoIso ? Font.Bold : Font.Normal
+                            font.weight: root.exibirAgendamento(modelData) ? Font.Bold : Font.Normal
                             elide: Text.ElideRight
                             HoverHandler { id: hoverAcompanhamento }
                             ToolTip.visible: hoverAcompanhamento.hovered
@@ -1460,10 +1460,13 @@ Item {
         calendarioMes.month = novaData.getMonth()
         calendarioMes.year = novaData.getFullYear()
     }
+    function exibirAgendamento(item) {
+        return item.agendadoIso && !item.agendamentoDesconsiderado
+    }
     function situacaoAcompanhamento(item) {
         root.relogioAcompanhamento
         if (item.status !== "Em aberto") return "—"
-        if (item.agendadoIso) return item.agendadoBr || root.dataBr(item.agendadoIso)
+        if (root.exibirAgendamento(item)) return item.agendadoBr || root.dataBr(item.agendadoIso)
         var ultimaCobranca = item.ultimaCobrancaIso ? Date.parse(item.ultimaCobrancaIso) : NaN
         var ultimoResultado = item.ultimoResultadoIso ? Date.parse(item.ultimoResultadoIso) : NaN
         if (!isNaN(ultimoResultado) && (isNaN(ultimaCobranca) || ultimoResultado > ultimaCobranca)) return item.ultimoResultado || "Atualizado"
@@ -1471,7 +1474,7 @@ Item {
         return item.ultimoResultado || "Sem atualização"
     }
     function corSituacaoAcompanhamento(item, situacao) {
-        if (item.agendadoIso) return item.agendadoIso < root.hojeIso() ? backend.cores.danger : backend.cores.success
+        if (root.exibirAgendamento(item)) return item.agendadoIso < root.hojeIso() ? backend.cores.danger : backend.cores.success
         if (situacao === "Em aguardo") return backend.cores.accent
         if (situacao === "Não respondeu") return backend.cores.danger
         return backend.cores.muted

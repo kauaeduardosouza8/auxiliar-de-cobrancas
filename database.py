@@ -324,6 +324,7 @@ class Banco:
                 pagamento_detectado_em TEXT,
                 etapa_cobranca TEXT NOT NULL DEFAULT 'cobranca',
                 agendado_para TEXT, agendamento_observacao TEXT,
+                primeiro_envio_apos_agendamento_id INTEGER,
                 carta_enviada_em TEXT, encaminhar_spc_em TEXT, spc_incluido_em TEXT,
                 atraso_inicio TEXT,
                 UNIQUE(listagem_id, cliente_id),
@@ -521,6 +522,7 @@ class Banco:
             migracoes={
                 "etapa_cobranca":"TEXT NOT NULL DEFAULT 'cobranca'",
                 "agendado_para":"TEXT","agendamento_observacao":"TEXT",
+                "primeiro_envio_apos_agendamento_id":"INTEGER",
                 "carta_enviada_em":"TEXT","encaminhar_spc_em":"TEXT","spc_incluido_em":"TEXT",
                 "atraso_inicio":"TEXT","atraso_exclusao_dias":"INTEGER",
             }
@@ -731,7 +733,7 @@ class Banco:
                 VALUES (?,?,?,?,?,?, 'manual')""",
                 (vinculo_id,v["cliente_id"],valor,data_prometida,observacao.strip(),
                  datetime.now().isoformat(timespec="seconds")))
-            self._recalcular_agendamento_promessas(con,vinculo_id)
+            self._recalcular_agendamento_promessas(con,vinculo_id,novo_agendamento=True)
 
     def atualizar_promessa(self, promessa_id, status):
         with self.conexao() as con:
@@ -763,7 +765,7 @@ class Banco:
                      f"Status da promessa atualizado para {status}.",datetime.now().isoformat(timespec="seconds")))
 
     @staticmethod
-    def _recalcular_agendamento_promessas(con, vinculo_id):
+    def _recalcular_agendamento_promessas(con, vinculo_id, *, novo_agendamento=False):
         # A ordem de inserção define a promessa atual, independentemente do vencimento.
         con.execute("""UPDATE promessas_pagamento SET status='substituida',
                 encerrada_em=?,encerrada_motivo='Substituída por promessa mais recente',
@@ -786,10 +788,12 @@ class Banco:
             WHERE n.vinculo_id=? AND n.status='ativa' AND p.status='aberta'
                 AND p.agendado_para IS NOT NULL)
             ORDER BY data_prometida,origem,id LIMIT 1""",(vinculo_id,vinculo_id)).fetchone()
-        con.execute("""UPDATE listagem_clientes
-            SET agendado_para=?,agendamento_observacao=? WHERE id=?""",
-            ((proxima["data_prometida"] if proxima else None),
-             (proxima["observacao"] if proxima else None),vinculo_id))
+        data_agendada, observacao = proxima if proxima else (None, None)
+        con.execute("""UPDATE listagem_clientes SET agendado_para=?,agendamento_observacao=?,
+            primeiro_envio_apos_agendamento_id=CASE
+                WHEN NOT ? AND agendado_para IS ? AND agendamento_observacao IS ?
+                THEN primeiro_envio_apos_agendamento_id END
+            WHERE id=?""",(data_agendada,observacao,novo_agendamento,data_agendada,observacao,vinculo_id))
 
     def _encerrar_promessas_por_pagamento(self,con,vinculo_id,pagamento_id,momento):
         promessas=con.execute("""SELECT id,cliente_id FROM promessas_pagamento
@@ -1184,6 +1188,9 @@ class Banco:
             registros=self._linhas(con.execute("""SELECT lc.id vinculo_id,lc.*,c.codigo_erp,c.nome,c.cpf,c.telefone,c.telefone_2,c.telefone_3,c.cidade,l.data_referencia,l.nome_listagem,
                 (SELECT MAX(ce.enviada_em) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS ultima_cobranca,
                 (SELECT COUNT(*) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS total_cobrancas,
+                EXISTS(SELECT 1 FROM cobrancas_enviadas ce
+                 WHERE ce.vinculo_id=lc.id AND ce.tipo_registro='cobranca'
+                   AND ce.id>=lc.primeiro_envio_apos_agendamento_id) AS agendamento_desconsiderado,
                 outra.enviada_em AS cobranca_outra_listagem_em,
                 origem.nome_listagem AS cobranca_outra_listagem_nome,
                 (SELECT ti.registrado_em FROM telefones_invalidos ti
@@ -1307,13 +1314,16 @@ class Banco:
 
     def atualizar_acompanhamento(self, vinculo_id, etapa, agendado_para=None, observacao="", _con=None):
         with (nullcontext(_con) if _con is not None else self.conexao()) as con:
-            con.execute("""UPDATE listagem_clientes SET etapa_cobranca=?,agendado_para=?,
-                agendamento_observacao=? WHERE id=?""",(etapa,agendado_para,observacao.strip(),vinculo_id))
+            con.execute("UPDATE listagem_clientes SET etapa_cobranca=? WHERE id=?",(etapa,vinculo_id))
             vinculo=con.execute("SELECT cliente_id FROM listagem_clientes WHERE id=?",(vinculo_id,)).fetchone()
             if not vinculo:
                 raise ValueError("Cliente não encontrado na listagem.")
             if agendado_para is None:
                 self._recalcular_agendamento_promessas(con,vinculo_id)
+            else:
+                con.execute("""UPDATE listagem_clientes SET agendado_para=?,agendamento_observacao=?,
+                    primeiro_envio_apos_agendamento_id=NULL WHERE id=?""",
+                    (agendado_para,observacao.strip(),vinculo_id))
             if vinculo:
                 con.execute("INSERT INTO eventos_cliente(cliente_id,vinculo_id,tipo,descricao,ocorrido_em) VALUES (?,?,?,?,?)",
                     (vinculo["cliente_id"],vinculo_id,"Acompanhamento",
@@ -1943,7 +1953,7 @@ class Banco:
                         (agendado_para, observacao if agendado_para else None, parcela_id))
             self._registrar_agendamento_parcela(con, parcela,
                 "Pagamento agendado" if agendado_para else "Agendamento cancelado", agendado_para, observacao)
-            self._recalcular_agendamento_promessas(con, parcela["vinculo_id"])
+            self._recalcular_agendamento_promessas(con, parcela["vinculo_id"], novo_agendamento=bool(agendado_para))
             return True
 
     def marcar_parcela_paga(self, parcela_id, paga=True, data_pagamento=None, vinculo_id=None):
@@ -2173,15 +2183,19 @@ class Banco:
                     raise ValueError("O vínculo mudou desde a abertura do WhatsApp. Confira o cliente antes de registrar.")
                 if con.execute("SELECT 1 FROM cobrancas_enviadas WHERE envio_token=?", (whatsapp["token"],)).fetchone():
                     return None
-                con.execute("""INSERT INTO cobrancas_enviadas
+                envio=con.execute("""INSERT INTO cobrancas_enviadas
                     (vinculo_id,cliente_id,listagem_id,enviada_em,canal,mensagem,telefone,modelo_nome,listagens_contexto,envio_token)
                     VALUES (?,?,?,?,'whatsapp',?,?,?,?,?)""", (
                         vinculo_id,vinculo[0],vinculo[1],momento,whatsapp["mensagem"],whatsapp["telefone"],
                         whatsapp["modelo_nome"],json.dumps(whatsapp["listagens"], ensure_ascii=False),whatsapp["token"]))
             else:
-                con.execute("""INSERT INTO cobrancas_enviadas(vinculo_id,cliente_id,listagem_id,enviada_em)
+                envio=con.execute("""INSERT INTO cobrancas_enviadas(vinculo_id,cliente_id,listagem_id,enviada_em)
                     VALUES (?,?,?,?)""", (vinculo_id,vinculo[0],vinculo[1],momento))
-            con.execute("UPDATE listagem_clientes SET cobranca_enviada_em=? WHERE id=?", (momento,vinculo_id))
+            # O primeiro ID permite voltar à data agendada se todos os envios posteriores forem excluídos.
+            con.execute("""UPDATE listagem_clientes SET cobranca_enviada_em=:momento,
+                primeiro_envio_apos_agendamento_id=CASE WHEN NULLIF(agendado_para,'') IS NOT NULL
+                    THEN MIN(COALESCE(primeiro_envio_apos_agendamento_id,:envio),:envio) END
+                WHERE id=:vinculo""", {"momento":momento,"envio":envio.lastrowid,"vinculo":vinculo_id})
         return momento
 
     def definir_telefone_invalido(self, vinculo_id, invalido=True):

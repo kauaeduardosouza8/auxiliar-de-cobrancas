@@ -1184,6 +1184,8 @@ class Banco:
             registros=self._linhas(con.execute("""SELECT lc.id vinculo_id,lc.*,c.codigo_erp,c.nome,c.cpf,c.telefone,c.telefone_2,c.telefone_3,c.cidade,l.data_referencia,l.nome_listagem,
                 (SELECT MAX(ce.enviada_em) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS ultima_cobranca,
                 (SELECT COUNT(*) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS total_cobrancas,
+                outra.enviada_em AS cobranca_outra_listagem_em,
+                origem.nome_listagem AS cobranca_outra_listagem_nome,
                 (SELECT ti.registrado_em FROM telefones_invalidos ti
                  WHERE ti.vinculo_id=lc.id AND ti.resolvido_em IS NULL
                  ORDER BY ti.registrado_em DESC,ti.id DESC LIMIT 1) AS telefone_invalido_em,
@@ -1207,7 +1209,17 @@ class Banco:
                  WHERE l2.arquivada=0 AND outros.cliente_id=c.id AND outros.status='em_aberto' AND outros.etapa_cobranca<>'spc'
                    AND outros.listagem_id<>lc.listagem_id) AS outras_listagens
                 FROM listagem_clientes lc JOIN clientes c ON c.id=lc.cliente_id JOIN listagens l ON l.id=lc.listagem_id
-                WHERE lc.listagem_id=? ORDER BY CASE lc.status WHEN 'em_aberto' THEN 0 ELSE 1 END,c.nome""", (listagem_id,)))
+                LEFT JOIN cobrancas_enviadas outra ON outra.id=(
+                    SELECT ce.id FROM cobrancas_enviadas ce
+                    JOIN listagens ativa ON ativa.id=ce.listagem_id
+                    WHERE ce.cliente_id=lc.cliente_id AND ce.listagem_id<>lc.listagem_id
+                      AND ce.tipo_registro='cobranca' AND ce.enviada_em<=?
+                      AND ativa.arquivada=0 AND ativa.visivel_listagens=1
+                    ORDER BY ce.enviada_em DESC,ce.id DESC LIMIT 1
+                )
+                LEFT JOIN listagens origem ON origem.id=outra.listagem_id
+                WHERE lc.listagem_id=? ORDER BY CASE lc.status WHEN 'em_aberto' THEN 0 ELSE 1 END,c.nome""",
+                (datetime.now().isoformat(timespec="seconds"), listagem_id)))
             self._anexar_listagens_abertas(con, registros)
             return self._aplicar_flags_listagens(con,registros)
 

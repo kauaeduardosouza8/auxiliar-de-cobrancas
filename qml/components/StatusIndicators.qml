@@ -5,6 +5,9 @@ import QtQuick.Layouts
 Row {
     id: root
     property var cliente: ({})
+    property double agora: Date.now()
+    readonly property bool cobrancaRecenteEmOutraListagem: !!cliente.cobrancaOutraListagemIso
+        && agora < Date.parse(cliente.cobrancaOutraListagemIso) + 7 * 24 * 60 * 60 * 1000
     spacing: 5
 
     function corFlag(nome) {
@@ -14,6 +17,11 @@ Row {
     Repeater {
         model: {
             var itens=[]
+            if (root.cobrancaRecenteEmOutraListagem) itens.push({
+                chave:"cobranca_outra_listagem", simbolo:"⧉", cor:backend.cores.danger,
+                dica:"Cobrança recente em outra listagem\n" + root.cliente.cobrancaOutraListagemNome
+                    + " · " + root.cliente.cobrancaOutraListagemEm
+            })
             if (root.cliente.flagCor) itens.push({chave:"flag", simbolo:"⚑", cor:root.corFlag(root.cliente.flagCor), dica:root.cliente.flagDescricao || "Flag de acompanhamento"})
             if (root.cliente.spc) itens.push({chave:"spc", simbolo:"◆", cor:"#d98b8b", dica:"SPC / Advocacia"})
             if (root.cliente.negociacao) itens.push({chave:"negociacao", simbolo:"●", cor:"#69c89c", dica:"Em negociação"})

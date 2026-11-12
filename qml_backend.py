@@ -1363,6 +1363,9 @@ class InterfaceBackend(QObject):
             "totalCobrancas": int(item.get("total_cobrancas") or 0),
             "ultimaCobrancaIso": item.get("ultima_cobranca") or "",
             "ultimaCobranca": self._data_hora_br(item.get("ultima_cobranca")),
+            "cobrancaOutraListagemIso": item.get("cobranca_outra_listagem_em") or "",
+            "cobrancaOutraListagemEm": self._data_hora_br(item.get("cobranca_outra_listagem_em")),
+            "cobrancaOutraListagemNome": item.get("cobranca_outra_listagem_nome") or "",
             "ultimoResultado": item.get("ultimo_resultado") or "",
             "ultimoResultadoIso": item.get("ultimo_resultado_em") or "",
             "agendadoIso": item.get("agendado_para") or "",
@@ -1775,7 +1778,7 @@ class InterfaceBackend(QObject):
                 return False
             if int(self._listagem_aberta.get("id") or 0) == listagem_id:
                 self.fecharListagem()
-            self.atualizar()
+            self._recarregar_listagem_aberta()
             self.mensagem.emit(
                 "Listagem arquivada",
                 "Clientes, vínculos, cobranças, negociações e históricos foram preservados.",

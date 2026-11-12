@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 from unittest.mock import patch
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -1791,6 +1791,35 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertFalse(cadastro.isVisible())
         self.assertEqual(self.banco.historico_cobrancas(self.cliente_aberto), [])
         self.assertEqual(self.urls_abertas, [])
+        self.assertEqual(self.qml_warnings, [])
+
+    def test_icone_de_cobranca_em_outra_listagem_expira_apos_sete_dias(self):
+        lista_origem = self.banco.criar_listagem("Cobranças anteriores", "2026-06-15")
+        self.banco.adicionar_cliente_listagem(lista_origem, self.cliente_aberto)
+        vinculo_origem = self.banco.clientes_da_listagem(lista_origem)[0]["vinculo_id"]
+        enviada_em = datetime.now().replace(microsecond=0) - timedelta(days=6)
+        with patch("database.datetime", wraps=datetime) as relogio:
+            relogio.now.return_value = enviada_em
+            self.banco.marcar_cobranca_enviada(vinculo_origem)
+        self.backend.abrirListagem(self.listagem)
+        self._processar_eventos()
+        self.tabela.forceLayout()
+        self._processar_eventos()
+
+        nome_icone = "statusIndicatorIcon_cobranca_outra_listagem"
+        icone = self._item_visual(nome_icone)
+        self.assertIsNotNone(icone)
+        dica = icone.property("modelData")["dica"]
+        self.assertIn("Cobranças anteriores", dica)
+        self.assertIn(enviada_em.strftime("%d/%m/%Y %H:%M"), dica)
+
+        expira_em = int((enviada_em + timedelta(days=7)).timestamp() * 1000)
+        self.pagina.setProperty("relogioAcompanhamento", expira_em - 1)
+        self._processar_eventos()
+        self.assertIsNotNone(self._item_visual(nome_icone))
+        self.pagina.setProperty("relogioAcompanhamento", expira_em)
+        self._processar_eventos()
+        self.assertIsNone(self._item_visual(nome_icone))
         self.assertEqual(self.qml_warnings, [])
 
     def test_tooltip_do_indicador_funciona_sobre_a_linha_da_listagem(self):

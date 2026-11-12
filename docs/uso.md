@@ -98,6 +98,7 @@ Ao abrir uma área ou trocar uma aba interna, a tabela visível recebe o foco au
 - Em **Cartas enviadas**, selecione um registro e use **Retirar de Cartas** ou **Delete**. Após a confirmação, somente aquele vínculo volta para Cobrança, preservando cadastro, histórico, data da carta e situação nas listagens. O motivo é opcional e a retirada fica registrada no histórico. **Excluir da listagem** continua sendo uma ação independente; ela não retira o cliente de Cartas enviadas. Para retornar ao acompanhamento da carta, registre-a novamente pela Central.
 - A área **Listagens** separa automaticamente os registros em abas anuais, criando uma nova aba quando houver listagens de outro ano.
 - Identificadores coloridos na listagem: envelope dourado para carta enviada, círculo verde para negociação e losango vermelho para SPC/Advocacia.
+- Na coluna **Indicadores**, o ícone de dois quadrados sobrepostos sinaliza uma cobrança registrada nos últimos sete dias em outra listagem ativa. Passe o mouse para ver a listagem de origem e a data e hora do registro mais recente.
 - Flags por data para clientes em outras listagens abertas: verde no mês seguinte sem histórico anterior, amarela no mês anterior, laranja em dois meses/listagens anteriores e vermelha a partir de três meses/listagens anteriores. Registros pagos ou excluídos não entram no cálculo.
 - Duplo clique no nome do cliente para abrir diretamente seu acompanhamento.
 - Expansão e recolhimento suaves do menu lateral.

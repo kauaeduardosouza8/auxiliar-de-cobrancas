@@ -546,6 +546,7 @@ Item {
                                 objectName: "statusIndicatorsListagem"
                                 anchors.centerIn: parent
                                 cliente: modelData
+                                agora: root.relogioAcompanhamento
                             }
                         }
                         Text { width: root.colunaCliente(root.larguraNome); anchors.verticalCenter: parent.verticalCenter; text: modelData.nome; color: linhaCliente.textoSelecionado || backend.cores.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }

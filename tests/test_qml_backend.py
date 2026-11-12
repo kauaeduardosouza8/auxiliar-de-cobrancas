@@ -727,6 +727,48 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertFalse(self.backend.clientesListagem[0]["somenteTelefoneFixo"])
         self.assertEqual(self.banco.cliente(cliente)["telefone"], "1133334444")
 
+    def test_aviso_usa_cobranca_mais_recente_do_cliente_em_outra_listagem_ativa(self):
+        cliente = self.banco.salvar_cliente("AVISO", "CLIENTE AVISO")
+        outro_cliente = self.banco.salvar_cliente("OUTRO", "OUTRO CLIENTE")
+        vinculos = {}
+        for nome in ("Atual", "Anterior", "Recente", "Arquivada", "Oculta"):
+            lista = self.banco.criar_listagem(nome, "2026-07-15")
+            self.banco.adicionar_cliente_listagem(lista, cliente)
+            vinculos[nome] = self.banco.clientes_da_listagem(lista)[0]
+
+        atual = vinculos["Atual"]["listagem_id"]
+        anterior = vinculos["Anterior"]["vinculo_id"]
+        recente = vinculos["Recente"]["vinculo_id"]
+        self.banco.adicionar_cliente_listagem(atual, outro_cliente)
+        agora = datetime.now().replace(microsecond=0)
+        with patch("database.datetime", wraps=datetime) as relogio:
+            relogio.now.return_value = agora - timedelta(days=2)
+            envio_anterior = self.banco.marcar_cobranca_enviada(anterior)
+            relogio.now.return_value = agora - timedelta(days=1)
+            envio_recente = self.banco.marcar_cobranca_enviada(recente)
+
+        for nome in ("Atual", "Arquivada", "Oculta"):
+            self.banco.marcar_cobranca_enviada(vinculos[nome]["vinculo_id"])
+        self.banco.excluir_listagem(vinculos["Arquivada"]["listagem_id"])
+        with self.banco.conexao() as con:
+            con.execute("UPDATE listagens SET visivel_listagens=0 WHERE id=?",
+                        (vinculos["Oculta"]["listagem_id"],))
+        self.banco.definir_telefone_invalido(anterior)
+
+        self.backend.atualizar()
+        self.backend.abrirListagem(atual)
+        item, outro = self.backend.clientesListagem
+        self.assertEqual((item["cobrancaOutraListagemNome"], item["cobrancaOutraListagemIso"]),
+                         ("Recente", envio_recente))
+        self.assertEqual(outro["cobrancaOutraListagemIso"], "")
+
+        self.assertTrue(self.backend.excluirListagem(vinculos["Recente"]["listagem_id"]))
+        item = self.backend.clientesListagem[0]
+        self.assertEqual((item["cobrancaOutraListagemNome"], item["cobrancaOutraListagemIso"]),
+                         ("Anterior", envio_anterior))
+        self.assertTrue(self.backend.excluirListagem(vinculos["Anterior"]["listagem_id"]))
+        self.assertEqual(self.backend.clientesListagem[0]["cobrancaOutraListagemIso"], "")
+
     def test_listagem_registra_cobranca_e_atualiza_acompanhamento_em_24_horas(self):
         cliente = self.banco.salvar_cliente("SHIFT-QML", "CLIENTE SHIFT ENTER")
         listagem = self.banco.criar_listagem("Fluxo direto QML", "2026-07-01")

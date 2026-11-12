@@ -1865,7 +1865,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertAlmostEqual(float(self.tabela.property("contentY")), posicao_antes, delta=1.0)
         self.assertTrue(self.tabela.property("activeFocus"))
 
-    def test_menu_expande_e_navegacao_funciona_em_resolucao_reduzida(self):
+    def test_menu_alterna_no_rodape_e_navegacao_funciona_em_resolucao_reduzida(self):
         self.janela.setWidth(800)
         self.janela.setHeight(600)
         self.janela.setProperty("menuRecolhido", True)
@@ -1873,18 +1873,24 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self._processar_eventos()
 
         sidebar = self.janela.findChild(QObject, "navigationSidebar")
-        expandir = self.janela.findChild(QObject, "expandNavigationButton")
+        alternar = self.janela.findChild(QObject, "toggleNavigationButton")
         navegacao = self.janela.findChild(QObject, "navigationList")
         self.assertIsNotNone(sidebar)
-        self.assertIsNotNone(expandir)
+        self.assertIsNotNone(alternar)
         self.assertIsNotNone(navegacao)
         self.assertTrue(self.janela.property("menuCompacto"))
-        self.assertTrue(expandir.property("visible"))
-        self.assertTrue(expandir.property("enabled"))
 
-        expandir.click()
-        QTest.qWait(220)
-        self._processar_eventos()
+        ponto = alternar.mapToScene(QPointF(20, alternar.height() / 2)).toPoint()
+        for recolhido in (True, False, True):
+            self.assertEqual(self.janela.property("menuCompacto"), recolhido)
+            self.assertTrue(alternar.isVisible())
+            self.assertTrue(alternar.isEnabled())
+            self.assertEqual(alternar.property("text"), "›" if recolhido else "‹")
+            base = alternar.mapToItem(sidebar, QPointF(0, alternar.height())).y()
+            self.assertAlmostEqual(base, sidebar.height() - 10, delta=1)
+            QTest.mouseClick(self.janela, Qt.LeftButton, Qt.NoModifier, ponto)
+            QTest.qWait(220)
+            self._processar_eventos()
 
         self.assertFalse(self.janela.property("menuCompacto"))
         self.assertGreater(float(sidebar.property("width")), 180)
@@ -1914,6 +1920,7 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         QTest.keyClick(self.janela, Qt.Key_Return)
         self._processar_eventos()
         self.assertEqual(self.backend.paginaAtual, 2)
+        self.assertEqual(self.qml_warnings, [])
 
     def test_seletor_aplica_os_tres_temas_sem_trocar_de_aba(self):
         self.backend.selecionarPaginaPorChave("cartas")

@@ -134,32 +134,14 @@ ApplicationWindow {
                 anchors.margins: 10
                 spacing: 5
 
-                RowLayout {
+                ColumnLayout {
+                    visible: !window.menuCompacto
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 56
-                    spacing: 10
-                    Rectangle {
-                        width: 36; height: 36; radius: Math.round(11 * backend.escalaCantos)
-                        color: backend.cores.accent
-                        Text { anchors.centerIn: parent; text: "AC"; color: backend.cores.onAccent; font.family: backend.fonteTexto; font.pixelSize: 11; font.weight: Font.Bold }
-                    }
-                    ColumnLayout {
-                        visible: !window.menuCompacto
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Text { text: "Auxiliar"; color: backend.cores.navText; font.family: backend.fonteTitulos; font.pixelSize: 16; font.weight: Font.Bold }
-                        Text { text: "COBRANÇAS"; color: backend.cores.navMuted; font.family: backend.fonteTexto; font.pixelSize: 9; font.weight: Font.DemiBold }
-                    }
-                    ModernButton {
-                        Layout.preferredWidth: 34
-                        visible: !window.menuCompacto
-                        text: "‹"
-                        textColor: backend.cores.navText
-                        borderColor: backend.cores.navBorder
-                        hoverColor: backend.cores.navButtonHover
-                        leftPadding: 0; rightPadding: 0
-                        onClicked: window.menuRecolhido = true
-                    }
+                    Layout.leftMargin: 10
+                    Layout.topMargin: 8
+                    spacing: 0
+                    Text { text: "Auxiliar"; color: backend.cores.navText; font.family: backend.fonteTitulos; font.pixelSize: 16; font.weight: Font.Bold }
+                    Text { text: "COBRANÇAS"; color: backend.cores.navMuted; font.family: backend.fonteTexto; font.pixelSize: 9; font.weight: Font.DemiBold }
                 }
 
                 Text {
@@ -233,18 +215,6 @@ ApplicationWindow {
                     ToolTip.visible: hovered && window.menuCompacto
                     ToolTip.text: "Personalizar interface"
                 }
-                ModernButton {
-                    objectName: "expandNavigationButton"
-                    visible: window.menuCompacto
-                    Layout.fillWidth: true
-                    text: "›"
-                    textColor: backend.cores.navText
-                    borderColor: backend.cores.navBorder
-                    hoverColor: backend.cores.navButtonHover
-                    onClicked: window.menuRecolhido = false
-                    ToolTip.visible: hovered
-                    ToolTip.text: "Expandir menu"
-                }
                 Text {
                     visible: !window.menuCompacto
                     Layout.fillWidth: true
@@ -254,6 +224,18 @@ ApplicationWindow {
                     font.family: backend.fonteTexto
                     font.pixelSize: 9
                     horizontalAlignment: Text.AlignHCenter
+                }
+                ModernButton {
+                    objectName: "toggleNavigationButton"
+                    Layout.fillWidth: true
+                    text: window.menuCompacto ? "›" : "‹"
+                    textColor: backend.cores.navText
+                    borderColor: backend.cores.navBorder
+                    hoverColor: backend.cores.navButtonHover
+                    onClicked: window.menuRecolhido = !window.menuRecolhido
+                    Accessible.name: window.menuCompacto ? "Expandir menu" : "Recolher menu"
+                    ToolTip.visible: hovered
+                    ToolTip.text: Accessible.name
                 }
             }
         }

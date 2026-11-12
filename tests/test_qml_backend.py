@@ -1223,6 +1223,29 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertTrue(self.backend.confirmarEnvioWhatsAppListagem(vinculo))
         self.assertEqual(self.backend.clientesListagem[0]["acompanhamento"], "Em aguardo")
 
+    def test_whatsapp_chrome_aguarda_abertura_da_aba_e_confirmacao_do_envio(self):
+        cliente = self.banco.salvar_cliente("WHATSAPP-CHROME", "CLIENTE TESTE", telefone="11999998888")
+        lista = self.banco.criar_listagem("WhatsApp Chrome", "2026-08-01")
+        self.banco.adicionar_cliente_listagem(lista, cliente)
+        vinculo = self.banco.clientes_da_listagem(lista)[0]["vinculo_id"]
+        self.backend._abrir_url = lambda url: self.fail("O modo Chrome abriu uma nova aba")
+
+        with patch("qml_backend.WhatsAppChrome") as ponte:
+            self.assertTrue(self.backend.definirPlataformaWhatsApp("chrome"))
+            self.assertEqual(self.config.value("whatsapp/plataforma"), "chrome")
+            previa = self.backend.prepararWhatsAppListagem(vinculo)
+            abrir = ponte.return_value.abrir
+            abrir.side_effect = RuntimeError("Abra o WhatsApp Web no Chrome.")
+            self.assertFalse(self.backend.abrirWhatsAppListagem(vinculo, "Olá!", "", previa["modeloId"]))
+            self.assertFalse(self.backend.confirmarEnvioWhatsAppListagem(vinculo))
+
+            abrir.side_effect = None
+            self.assertTrue(self.backend.abrirWhatsAppListagem(vinculo, "Olá!", "", previa["modeloId"]))
+            abrir.assert_called_with("https://web.whatsapp.com/send?phone=5511999998888&text=Ol%C3%A1%21")
+            self.assertEqual(self.banco.historico_cobrancas(cliente), [])
+            self.assertTrue(self.backend.confirmarEnvioWhatsAppListagem(vinculo))
+            self.assertEqual(len(self.banco.historico_cobrancas(cliente)), 1)
+
     def test_confirmacao_whatsapp_preserva_snapshot_e_nao_altera_outras_listagens(self):
         cliente, vinculos = self._cenario_modelos_whatsapp()
         atual = vinculos["Atual"]

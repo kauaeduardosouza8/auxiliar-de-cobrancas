@@ -15,7 +15,7 @@ $estado = Join-Path $distribuicao "estado_compilacao.json"
 function Obter-ArquivosFonte {
     $arquivosRaiz = @(
         "main.pyw", "app_paths.py", "database.py", "backups_automaticos.py", "importers.py",
-        "regras_cobranca.py", "qml_backend.py", "requirements.txt", "requirements-build.txt",
+        "regras_cobranca.py", "qml_backend.py", "whatsapp_chrome.py", "requirements.txt", "requirements-build.txt",
         "AuxiliarCobrancas.spec", "compilar_executavel.ps1",
         "atualizar_executavel_automatico.ps1"
     )
@@ -23,11 +23,11 @@ function Obter-ArquivosFonte {
         $caminho = Join-Path $raiz $nome
         if (Test-Path -LiteralPath $caminho) { Get-Item -LiteralPath $caminho }
     }
-    foreach ($pasta in @("assets", "qml", "scripts", "tests")) {
+    foreach ($pasta in @("assets", "qml", "scripts", "tests", "extensao_whatsapp_chrome")) {
         $caminho = Join-Path $raiz $pasta
         if (Test-Path -LiteralPath $caminho) {
             $resultado += Get-ChildItem -LiteralPath $caminho -File -Recurse | Where-Object {
-                $_.Extension -in @(".py", ".qml", ".ico") -and
+                $_.Extension -in @(".py", ".qml", ".ico", ".js", ".json", ".html") -and
                 $_.FullName -notmatch '[\\/]__pycache__[\\/]'
             }
         }

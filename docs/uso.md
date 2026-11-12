@@ -21,11 +21,20 @@ Os modelos originais usam `{saudacao}`: “Bom dia” das 08h às 11h59,
 do computador. A saudação inicial também é atualizada ao abrir o WhatsApp
 se o período mudou durante a edição. Modelos personalizados podem usar esse campo.
 
-Na prévia de cobrança (incluindo parcelas), escolha **Abrir no → WhatsApp Web**
-ou **WhatsApp Desktop**. A última escolha fica salva e é compartilhada entre as
-duas telas. A opção inicial é Web. O Web abre diretamente `web.whatsapp.com/send`
-no navegador padrão; Desktop usa `whatsapp://send`, sem passar pelo navegador.
-Não há troca automática de plataforma em caso de falha.
+Na prévia de cobrança (incluindo parcelas), use **Abrir no** para escolher entre
+**WhatsApp Web (nova aba)**, **WhatsApp Desktop** e **WhatsApp Web (aba aberta no Chrome)**.
+A última escolha fica salva e é compartilhada entre as duas telas. A opção inicial
+abre o WhatsApp Web no navegador padrão do Windows. A opção Desktop usa o aplicativo
+associado a `whatsapp://send`.
+
+Para reaproveitar uma aba do WhatsApp Web, faça a configuração uma vez no perfil do Chrome usado para as cobranças.
+
+1. Em `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta `extensao_whatsapp_chrome` do projeto.
+2. Na prévia de cobrança do Auxiliar, selecione **WhatsApp Web (aba aberta no Chrome)** e clique em **Copiar código**.
+3. No menu de extensões do Chrome, abra **Auxiliar de Cobranças — WhatsApp Web**, cole o código e clique em **Conectar**.
+
+Com o WhatsApp Web já aberto nesse perfil, o Auxiliar abre a conversa preparada na aba usada mais recentemente. Se nenhuma aba estiver aberta, o Auxiliar pede para abrir uma. Revise a conversa, envie a mensagem no WhatsApp e confirme o envio no Auxiliar.
+
 Mantenha o primeiro número conectado no Web do navegador padrão e o segundo no
 aplicativo do Windows. Se ainda não estiverem conectados, vincule cada sessão
 ao respectivo celular pelo QR Code. Para Desktop, o aplicativo deve estar instalado

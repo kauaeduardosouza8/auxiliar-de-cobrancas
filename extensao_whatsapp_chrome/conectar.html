@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <title>Conectar ao Auxiliar</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { width: 285px; margin: 16px; font: 14px/1.45 system-ui, sans-serif; }
+        form { display: grid; gap: 8px; }
+        input, button { padding: 7px; font: inherit; }
+        p { margin-bottom: 0; }
+    </style>
+    <script src="conectar.js" defer></script>
+</head>
+<body>
+    <form>
+        <label for="codigo">Código copiado do Auxiliar</label>
+        <input id="codigo" type="password" required minlength="48" maxlength="48" pattern="[a-fA-F0-9]{48}" autocomplete="off" spellcheck="false">
+        <button type="submit">Conectar</button>
+    </form>
+    <p role="status" id="situacao"></p>
+</body>
+</html>

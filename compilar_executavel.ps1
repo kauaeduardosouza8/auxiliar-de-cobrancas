@@ -58,7 +58,7 @@ $backupFonte = Confirmar-DentroDoProjeto (Join-Path $versoesFonte "antes_compila
 New-Item -ItemType Directory -Force -Path $backupFonte | Out-Null
 foreach ($arquivo in @(
     "main.pyw", "app_paths.py", "database.py", "backups_automaticos.py", "importers.py", "regras_cobranca.py",
-    "qml_backend.py", "requirements.txt", "requirements-build.txt", "README.md",
+    "qml_backend.py", "whatsapp_chrome.py", "requirements.txt", "requirements-build.txt", "README.md",
     ".gitignore", ".gitattributes",
     "AuxiliarCobrancas.spec", "compilar_executavel.ps1",
     "atualizar_executavel_automatico.ps1", "Atualizar executavel.cmd"
@@ -66,7 +66,7 @@ foreach ($arquivo in @(
     $origem = Join-Path $raiz $arquivo
     if (Test-Path -LiteralPath $origem) { Copy-Item -LiteralPath $origem -Destination $backupFonte }
 }
-foreach ($pastaFonte in @("assets", "qml", "scripts", "tests", "docs")) {
+foreach ($pastaFonte in @("assets", "qml", "scripts", "tests", "docs", "extensao_whatsapp_chrome")) {
     $origem = Join-Path $raiz $pastaFonte
     if (Test-Path -LiteralPath $origem) { Copy-Item -LiteralPath $origem -Destination $backupFonte -Recurse }
 }

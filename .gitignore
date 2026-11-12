@@ -11,6 +11,7 @@
 !/database.py
 !/importers.py
 !/qml_backend.py
+!/whatsapp_chrome.py
 !/regras_cobranca.py
 !/AuxiliarCobrancas.spec
 !/compilar_executavel.ps1
@@ -20,6 +21,13 @@
 !/assets/
 /assets/*
 !/assets/app_icon.ico
+
+!/extensao_whatsapp_chrome/
+/extensao_whatsapp_chrome/*
+!/extensao_whatsapp_chrome/manifest.json
+!/extensao_whatsapp_chrome/background.js
+!/extensao_whatsapp_chrome/conectar.html
+!/extensao_whatsapp_chrome/conectar.js
 
 !/qml/
 /qml/**

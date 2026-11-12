@@ -4,12 +4,17 @@ from pathlib import Path
 raiz=Path(SPECPATH)
 icone=raiz/"assets"/"app_icon.ico"
 qml=raiz/"qml"
+extensao=raiz/"extensao_whatsapp_chrome"
+arquivos_extensao=[
+    (str(extensao/nome),extensao.name)
+    for nome in ("manifest.json","background.js","conectar.html","conectar.js")
+]
 
 a=Analysis(
     [str(raiz/"main.pyw")],
     pathex=[str(raiz)],
     binaries=[],
-    datas=[(str(icone),"assets"),(str(qml),"qml")],
+    datas=[(str(icone),"assets"),(str(qml),"qml")]+arquivos_extensao,
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

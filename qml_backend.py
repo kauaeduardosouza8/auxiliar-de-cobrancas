@@ -5,18 +5,20 @@ from datetime import date, datetime
 import math
 import json
 import re
+from secrets import token_hex
 from string import Formatter
 from uuid import uuid4
 from pathlib import Path
 from urllib.parse import quote
 
 from PySide6.QtCore import QObject, Property, QSettings, Signal, Slot, QUrl
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication
 
 from importers import (
     ErroPlanilha, data_pagamento_do_arquivo, importar_listagem, importar_pagamentos,
     ler_planilha, validar_periodo_pagamentos,
 )
+from whatsapp_chrome import WhatsAppChrome
 
 
 class InterfaceBackend(QObject):
@@ -170,8 +172,9 @@ class InterfaceBackend(QObject):
         self.banco = banco
         self.config = config if config is not None else QSettings("AuxiliarCobrancasQML", "Interface")
         self._abrir_url = abrir_url
+        self._whatsapp_chrome = None
         plataforma = str(self.config.value("whatsapp/plataforma", "web"))
-        self._plataforma_whatsapp = plataforma if plataforma in ("web", "desktop") else "web"
+        self._plataforma_whatsapp = plataforma if plataforma in ("web", "desktop", "chrome") else "web"
         self._pagina = 0
         self._paginas_ordenadas = self._ordenar_paginas(self.config.value("ordem_abas"))
         self._escuro = self.config.value("tema_escuro", True, type=bool)
@@ -282,6 +285,11 @@ class InterfaceBackend(QObject):
         self.atualizar()
         self.buscarClientes("")
         self.atualizarPagamentos()
+        if self._plataforma_whatsapp == "chrome":
+            try:
+                self._iniciar_whatsapp_chrome()
+            except RuntimeError:
+                pass  # A abertura da conversa tenta novamente e exibe a falha, se persistir.
 
     @Property("QVariantList", notify=ordemAbasAlterada)
     def paginas(self):
@@ -402,19 +410,49 @@ class InterfaceBackend(QObject):
     @Slot(str, result=bool)
     def definirPlataformaWhatsApp(self, plataforma):
         try:
-            if plataforma not in ("web", "desktop"):
-                raise ValueError("Selecione WhatsApp Web ou WhatsApp Desktop.")
+            if plataforma not in ("web", "desktop", "chrome"):
+                raise ValueError("Selecione uma das opções do WhatsApp.")
+            if plataforma == "chrome":
+                self._iniciar_whatsapp_chrome()
             self._gravar_configuracao_whatsapp({"whatsapp/plataforma": plataforma})
+            if plataforma != "chrome" and self._whatsapp_chrome is not None:
+                self._whatsapp_chrome.parar()
             self._plataforma_whatsapp = plataforma
             self.plataformaWhatsAppAlterada.emit()
             return True
         except Exception as exc:
+            if self._plataforma_whatsapp != "chrome" and self._whatsapp_chrome is not None:
+                self._whatsapp_chrome.parar()
             self.mensagem.emit("Não foi possível salvar a plataforma", str(exc), True)
             return False
+
+    def _iniciar_whatsapp_chrome(self):
+        chave = "whatsapp/codigo_extensao_chrome"
+        codigo = self.config.value(chave, "", type=str)
+        if self._whatsapp_chrome is None:
+            if not re.fullmatch(r"[0-9a-f]{48}", codigo):
+                codigo = token_hex(24)
+                self._gravar_configuracao_whatsapp({chave: codigo})
+            self._whatsapp_chrome = WhatsAppChrome(codigo, self)
+        self._whatsapp_chrome.iniciar()
+        return codigo
+
+    @Slot()
+    def copiarCodigoWhatsAppChrome(self):
+        try:
+            codigo = self._iniciar_whatsapp_chrome()
+            QGuiApplication.clipboard().setText(codigo)
+            self.mensagem.emit("Código copiado", "Cole o código na extensão Auxiliar de Cobranças no Chrome.", False)
+        except Exception as exc:
+            self.mensagem.emit("Não foi possível conectar ao Chrome", str(exc), True)
 
     def _abrir_conversa_whatsapp(self, numero, texto):
         plataforma = self._plataforma_whatsapp
         parametros = f"phone={numero}&text={quote(texto, safe='')}"
+        if plataforma == "chrome":
+            self._iniciar_whatsapp_chrome()
+            self._whatsapp_chrome.abrir(f"https://web.whatsapp.com/send?{parametros}")
+            return plataforma
         if plataforma == "web":
             endereco = f"https://web.whatsapp.com/send?{parametros}"
             erro = "Não foi possível abrir o WhatsApp Web. Verifique o navegador padrão do Windows."
@@ -424,7 +462,7 @@ class InterfaceBackend(QObject):
                     "se o Windows o associou aos links WHATSAPP em Aplicativos padrão. "
                     "A plataforma não foi trocada automaticamente.")
         else:
-            raise ValueError("Selecione WhatsApp Web ou WhatsApp Desktop.")
+            raise ValueError("Selecione uma das opções do WhatsApp.")
         abrir_url = self._abrir_url or QDesktopServices.openUrl
         if not abrir_url(QUrl.fromEncoded(endereco.encode("ascii"))):
             raise RuntimeError(erro)

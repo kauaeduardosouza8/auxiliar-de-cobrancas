@@ -21,6 +21,8 @@ Item {
     property var retiradaSpcPendente: ({})
     readonly property bool temSugestoes: moduleKey === "cartas" || moduleKey === "spc"
     property bool mostrandoSugestoes: false
+    property double relogioAcompanhamento: Date.now()
+    onMostrandoSugestoesChanged: if (mostrandoSugestoes) relogioAcompanhamento = Date.now()
     readonly property bool dialogoAberto: excluir.visible || arquivar.visible || retirarCarta.visible
         || retirarSpc.visible || confirmarRetiradaSpc.visible || novaNegociacao.visible || resolverSugestao.visible
     property int larguraIndicadores: backend.larguraColuna("operacional_indicadores", 150)
@@ -71,12 +73,19 @@ Item {
     }
 
     onVisibleChanged: if (visible) {
+        root.relogioAcompanhamento = Date.now()
         backend.carregarEtapaOperacional(moduleKey)
         Qt.callLater(root.focarTabela)
     }
     Component.onCompleted: if (visible) {
         backend.carregarEtapaOperacional(moduleKey)
         Qt.callLater(root.focarTabela)
+    }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.visible && root.mostrandoSugestoes
+        onTriggered: root.relogioAcompanhamento = Date.now()
     }
     Timer {
         interval: 300000
@@ -389,7 +398,17 @@ Item {
                         border.width: selecionada ? 1 : 0
                         border.color: backend.cores.accent
                         Row { anchors.fill: parent; anchors.leftMargin: 8; spacing: 8
-                            Item { visible: root.exibirIndicadoresEReferencia; width: root.coluna(root.larguraIndicadores); height: parent.height; StatusIndicators { anchors.centerIn: parent; cliente: modelData } }
+                            Item {
+                                visible: root.exibirIndicadoresEReferencia
+                                width: root.coluna(root.larguraIndicadores)
+                                height: parent.height
+                                StatusIndicators {
+                                    anchors.centerIn: parent
+                                    cliente: modelData
+                                    agora: root.relogioAcompanhamento
+                                    HoverHandler { id: hoverIndicadores }
+                                }
+                            }
                             Item {
                                 width: root.coluna(root.larguraNome)
                                 height: parent.height
@@ -449,7 +468,7 @@ Item {
                                 tabela.forceActiveFocus()
                             }
                             onDoubleClicked: backend.abrirCentralAcoes(modelData.vinculoId)
-                            ToolTip.visible: containsMouse
+                            ToolTip.visible: containsMouse && !hoverIndicadores.hovered
                             ToolTip.delay: 600
                             ToolTip.text: modelData.nome + " · Código " + modelData.codigo
                                 + "\nListagem: " + modelData.listagem + (modelData.listagemArquivada ? " (arquivada)" : "")

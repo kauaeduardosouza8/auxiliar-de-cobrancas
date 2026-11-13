@@ -190,6 +190,45 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.assertEqual(self.banco.painel_acompanhamento("carta_enviada"), [])
         self.assertEqual(self.qml_warnings, [])
 
+    def test_sugestoes_de_cartas_e_spc_exibem_aviso_de_cobranca_recente(self):
+        hoje = date.today()
+        lista = self.banco.criar_listagem("Listagem antiga", (hoje - timedelta(days=180)).isoformat())
+        self.banco.adicionar_cliente_listagem(lista, self.cliente_aberto)
+        vinculo = self.banco.clientes_da_listagem(lista)[0]["vinculo_id"]
+        enviada_em = datetime.now().replace(microsecond=0) - timedelta(days=6)
+        with patch("database.datetime", wraps=datetime) as relogio:
+            relogio.now.return_value = enviada_em
+            self.banco.marcar_cobranca_enviada(self.vinculo_aberto)
+        self.banco.marcar_cobranca_enviada(vinculo)
+
+        nome_icone = "statusIndicatorIcon_cobranca_outra_listagem"
+        for chave in ("cartas", "spc"):
+            with self.subTest(chave=chave):
+                if chave == "spc":
+                    self.banco.registrar_carta(vinculo, (hoje - timedelta(days=26)).isoformat())
+                self.backend.selecionarPaginaPorChave(chave)
+                self._processar_eventos()
+                self.janela.findChild(QObject, "suggestionsTab_" + chave).click()
+                self._processar_eventos()
+                tabela = self.janela.findChild(QObject, "operationalTable_" + chave)
+                tabela.forceLayout()
+                self._processar_eventos()
+                self.assertEqual(tabela.property("count"), 1)
+                linha = tabela.property("currentItem")
+                icone = self._item_visual(nome_icone, linha)
+                self.assertIsNotNone(icone)
+                dica = icone.property("modelData")["dica"]
+                self.assertIn("Seleção QML", dica)
+                self.assertIn(enviada_em.strftime("%d/%m/%Y %H:%M"), dica)
+
+                pagina = self.janela.findChild(QObject, "operationalPage_" + chave)
+                expira_em = int((enviada_em + timedelta(days=7)).timestamp() * 1000)
+                pagina.setProperty("relogioAcompanhamento", expira_em)
+                self._processar_eventos()
+                self.assertIsNone(self._item_visual(nome_icone, linha))
+                self.assertEqual(tabela.property("count"), 1)
+        self.assertEqual(self.qml_warnings, [])
+
     def test_importar_pagamentos_por_periodo_valida_datas_e_grava_apos_previa(self):
         self.backend.selecionarPaginaPorChave("pagamentos")
         self._processar_eventos()

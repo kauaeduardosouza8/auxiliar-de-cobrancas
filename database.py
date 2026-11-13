@@ -16,6 +16,18 @@ from app_paths import caminho_banco, pasta_backups
 
 DB_PADRAO = caminho_banco()
 
+_COBRANCA_OUTRA_LISTAGEM = """
+    LEFT JOIN cobrancas_enviadas outra ON outra.id=(
+        SELECT ce.id FROM cobrancas_enviadas ce
+        JOIN listagens ativa ON ativa.id=ce.listagem_id
+        WHERE ce.cliente_id=lc.cliente_id AND ce.listagem_id<>lc.listagem_id
+          AND ce.tipo_registro='cobranca' AND ce.enviada_em<=:agora
+          AND ativa.arquivada=0 AND ativa.visivel_listagens=1
+        ORDER BY ce.enviada_em DESC,ce.id DESC LIMIT 1
+    )
+    LEFT JOIN listagens origem ON origem.id=outra.listagem_id
+"""
+
 
 class Banco:
     PRAZO_CORRECAO_PAGAMENTO_DIAS = 2
@@ -1185,7 +1197,7 @@ class Banco:
 
     def clientes_da_listagem(self, listagem_id):
         with self.conexao() as con:
-            registros=self._linhas(con.execute("""SELECT lc.id vinculo_id,lc.*,c.codigo_erp,c.nome,c.cpf,c.telefone,c.telefone_2,c.telefone_3,c.cidade,l.data_referencia,l.nome_listagem,
+            registros=self._linhas(con.execute(f"""SELECT lc.id vinculo_id,lc.*,c.codigo_erp,c.nome,c.cpf,c.telefone,c.telefone_2,c.telefone_3,c.cidade,l.data_referencia,l.nome_listagem,
                 (SELECT MAX(ce.enviada_em) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS ultima_cobranca,
                 (SELECT COUNT(*) FROM cobrancas_enviadas ce WHERE ce.vinculo_id=lc.id) AS total_cobrancas,
                 EXISTS(SELECT 1 FROM cobrancas_enviadas ce
@@ -1216,17 +1228,9 @@ class Banco:
                  WHERE l2.arquivada=0 AND outros.cliente_id=c.id AND outros.status='em_aberto' AND outros.etapa_cobranca<>'spc'
                    AND outros.listagem_id<>lc.listagem_id) AS outras_listagens
                 FROM listagem_clientes lc JOIN clientes c ON c.id=lc.cliente_id JOIN listagens l ON l.id=lc.listagem_id
-                LEFT JOIN cobrancas_enviadas outra ON outra.id=(
-                    SELECT ce.id FROM cobrancas_enviadas ce
-                    JOIN listagens ativa ON ativa.id=ce.listagem_id
-                    WHERE ce.cliente_id=lc.cliente_id AND ce.listagem_id<>lc.listagem_id
-                      AND ce.tipo_registro='cobranca' AND ce.enviada_em<=?
-                      AND ativa.arquivada=0 AND ativa.visivel_listagens=1
-                    ORDER BY ce.enviada_em DESC,ce.id DESC LIMIT 1
-                )
-                LEFT JOIN listagens origem ON origem.id=outra.listagem_id
-                WHERE lc.listagem_id=? ORDER BY CASE lc.status WHEN 'em_aberto' THEN 0 ELSE 1 END,c.nome""",
-                (datetime.now().isoformat(timespec="seconds"), listagem_id)))
+                {_COBRANCA_OUTRA_LISTAGEM}
+                WHERE lc.listagem_id=:listagem ORDER BY CASE lc.status WHEN 'em_aberto' THEN 0 ELSE 1 END,c.nome""",
+                {"agora": datetime.now().isoformat(timespec="seconds"), "listagem": listagem_id}))
             self._anexar_listagens_abertas(con, registros)
             return self._aplicar_flags_listagens(con,registros)
 
@@ -1340,9 +1344,9 @@ class Banco:
             raise ValueError("Tipo de sugestão inválido.")
         # Escolhe o vínculo antes de aplicar o descarte, para que outro vínculo
         # do mesmo cliente não apareça no lugar da sugestão removida.
-        dados = self._linhas(con.execute("""
+        dados = self._linhas(con.execute(f"""
             WITH candidatas AS (
-                SELECT lc.id vinculo_id, lc.cliente_id, lc.etapa_cobranca,
+                SELECT lc.id vinculo_id, lc.cliente_id, lc.listagem_id, lc.etapa_cobranca,
                     lc.carta_enviada_em, lc.observacao,
                     c.nome, c.codigo_erp, c.cpf, c.cidade, c.telefone, c.telefone_2, c.telefone_3,
                     l.nome_listagem, l.data_referencia,
@@ -1371,15 +1375,19 @@ class Banco:
                             OR (:etapa='carta_enviada' AND outro.etapa_cobranca='carta_enviada'))
                   )
             )
-            SELECT s.* FROM candidatas s
-            WHERE s.ordem=1 AND (:etapa='spc' OR s.etapa_cobranca='cobranca')
-              AND (:vinculo IS NULL OR s.vinculo_id=:vinculo)
+            SELECT lc.*, outra.enviada_em AS cobranca_outra_listagem_em,
+                origem.nome_listagem AS cobranca_outra_listagem_nome
+            FROM candidatas lc
+            {_COBRANCA_OUTRA_LISTAGEM}
+            WHERE lc.ordem=1 AND (:etapa='spc' OR lc.etapa_cobranca='cobranca')
+              AND (:vinculo IS NULL OR lc.vinculo_id=:vinculo)
               AND NOT EXISTS (
                   SELECT 1 FROM sugestoes_cobranca_descartadas d
-                  WHERE d.vinculo_id=s.vinculo_id AND d.etapa=:etapa
+                  WHERE d.vinculo_id=lc.vinculo_id AND d.etapa=:etapa
               )
-            ORDER BY s.data_referencia, s.nome
+            ORDER BY lc.data_referencia, lc.nome
         """, {"etapa": etapa, "hoje": hoje.isoformat(), "vinculo": vinculo_id,
+              "agora": datetime.now().isoformat(timespec="seconds"),
               "prazo_padrao": f"+{self.PRAZO_CARTA_SPC_DIAS} days"}))
         if etapa == "spc":
             return dados

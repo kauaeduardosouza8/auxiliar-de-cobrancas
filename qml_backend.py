@@ -1118,6 +1118,7 @@ class InterfaceBackend(QObject):
                 "observacao": item["observacao"] or "",
                 "statusCodigo": "em_aberto", "statusListagem": "Em aberto",
                 "cartaEnviada": chave == "spc",
+                **self._indicador_cobranca_outra_listagem(item),
                 **self._indicadores_telefone(item),
             })
         return registros
@@ -1401,9 +1402,7 @@ class InterfaceBackend(QObject):
             "totalCobrancas": int(item.get("total_cobrancas") or 0),
             "ultimaCobrancaIso": item.get("ultima_cobranca") or "",
             "ultimaCobranca": self._data_hora_br(item.get("ultima_cobranca")),
-            "cobrancaOutraListagemIso": item.get("cobranca_outra_listagem_em") or "",
-            "cobrancaOutraListagemEm": self._data_hora_br(item.get("cobranca_outra_listagem_em")),
-            "cobrancaOutraListagemNome": item.get("cobranca_outra_listagem_nome") or "",
+            **self._indicador_cobranca_outra_listagem(item),
             "ultimoResultado": item.get("ultimo_resultado") or "",
             "ultimoResultadoIso": item.get("ultimo_resultado_em") or "",
             "agendadoIso": item.get("agendado_para") or "",
@@ -1423,6 +1422,14 @@ class InterfaceBackend(QObject):
             "observacao": item.get("observacao") or "",
         } for item in clientes]
         self.listagemAbertaAlterada.emit()
+
+    def _indicador_cobranca_outra_listagem(self, registro):
+        enviada_em = registro.get("cobranca_outra_listagem_em")
+        return {
+            "cobrancaOutraListagemIso": enviada_em or "",
+            "cobrancaOutraListagemEm": self._data_hora_br(enviada_em),
+            "cobrancaOutraListagemNome": registro.get("cobranca_outra_listagem_nome") or "",
+        }
 
     def _recarregar_listagem_aberta(self):
         listagem_id = int(self._listagem_aberta.get("id") or 0)

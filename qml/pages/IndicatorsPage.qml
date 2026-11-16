@@ -3,10 +3,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 
-Item {
+ScrollView {
     id: root
     implicitWidth: 0
     implicitHeight: 0
+    clip: true
+    contentWidth: availableWidth
+    contentHeight: Math.max(availableHeight, painel.implicitHeight)
+    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
     property real maiorValor: Math.max(1, ...backend.indicadoresSerie.map(function(item) { return item.valor }))
     readonly property int larguraMes: width < 760 ? 80 : 120
     readonly property int larguraQuantidade: width < 760 ? 100 : 150
@@ -20,7 +24,9 @@ Item {
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        id: painel
+        width: root.contentWidth
+        height: root.contentHeight
         spacing: 10
         GridLayout {
             Layout.fillWidth: true
@@ -65,6 +71,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 620
                 Layout.minimumWidth: 0
+                Layout.minimumHeight: 150
                 radius: 15; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 12
@@ -105,6 +112,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 500
                 Layout.minimumWidth: 0
+                Layout.minimumHeight: 150
                 radius: 15; color: backend.cores.surface; border.width: 1; border.color: backend.cores.border
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 12

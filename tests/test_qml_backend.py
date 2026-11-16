@@ -1430,6 +1430,67 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertEqual(len(promessas), 1)
         self.assertEqual(promessas[0]["data_prometida"], "2026-08-20")
 
+    def test_indicador_whatsapp_conta_clientes_unicos_com_pagamento_nos_tres_dias_seguintes(self):
+        hoje = date(2026, 7, 15)
+        origem = self.banco.criar_listagem("Listagem cobrada", "2026-06-01")
+        destino = self.banco.criar_listagem("Listagem de pagamento", "2026-07-01")
+
+        def registrar_caso(nome, envio, pagamento, *, canal="whatsapp", tipo="cobranca",
+                           classificacao="detectado", inicio_periodo=None):
+            cliente = self.banco.salvar_cliente(nome, nome)
+            self.banco.adicionar_cliente_listagem(origem, cliente)
+            self.banco.adicionar_cliente_listagem(destino, cliente)
+            with self.banco.conexao() as con:
+                vinculos = dict(con.execute("SELECT listagem_id,id FROM listagem_clientes WHERE cliente_id=?",
+                                            (cliente,)))
+                vinculo_pagamento = vinculos[destino]
+                con.execute("""INSERT INTO cobrancas_enviadas
+                    (vinculo_id,cliente_id,listagem_id,enviada_em,canal,tipo_registro)
+                    VALUES (?,?,?,?,?,?)""", (vinculos[origem], cliente, origem, envio + "T17:00:00", canal, tipo))
+                if inicio_periodo:
+                    lote = self.banco.criar_importacao(pagamento, nome, _con=con, inicio_periodo=inicio_periodo)
+                    periodo = self.banco.periodo_importacao_pagamentos(lote, _con=con)
+                    self.banco.registrar_pagamento_detectado(vinculo_pagamento, periodo["detectado_em"],
+                                                            _con=con, periodo_id=periodo["id"])
+                else:
+                    self.banco.registrar_pagamento_detectado(vinculo_pagamento, pagamento, _con=con)
+                    con.execute("UPDATE historico_pagamentos SET classificacao=? WHERE vinculo_id=?",
+                                (classificacao, vinculo_pagamento))
+
+        self.assertEqual(self.banco.pagamentos_apos_whatsapp(hoje), (0, 0))
+        casos = [
+            ("primeiro dia", "2026-07-11", "2026-07-12", {}, (1, 1)),
+            ("terceiro dia", "2026-07-11", "2026-07-14", {"classificacao": "total"}, (2, 2)),
+            ("dia do envio", "2026-07-11", "2026-07-11", {}, (3, 2)),
+            ("quarto dia", "2026-07-10", "2026-07-14", {}, (4, 2)),
+            ("dia anterior", "2026-07-11", "2026-07-10", {}, (5, 2)),
+            ("pagamento descartado", "2026-07-11", "2026-07-12", {"classificacao": "nao_realizado"}, (6, 2)),
+            ("registro manual", "2026-07-11", "2026-07-12", {"canal": None}, (6, 2)),
+            ("sem número", "2026-07-11", "2026-07-12", {"tipo": "telefone_invalido"}, (6, 2)),
+            ("janela aberta", "2026-07-12", "2026-07-13", {}, (6, 2)),
+            ("período dentro", "2026-07-11", "2026-07-14", {"inicio_periodo": "2026-07-12"}, (7, 3)),
+            ("período sobreposto", "2026-07-11", "2026-07-14", {"inicio_periodo": "2026-07-11"}, (8, 3)),
+        ]
+        for nome, envio, pagamento, opcoes, esperado in casos:
+            with self.subTest(caso=nome):
+                registrar_caso(nome, envio, pagamento, **opcoes)
+                self.assertEqual(self.banco.pagamentos_apos_whatsapp(hoje), esperado)
+
+        with self.banco.conexao() as con:
+            con.execute("""INSERT INTO cobrancas_enviadas
+                (vinculo_id,cliente_id,listagem_id,enviada_em,canal)
+                SELECT lc.id,lc.cliente_id,lc.listagem_id,'2026-07-10T17:00:00','whatsapp'
+                FROM listagem_clientes lc JOIN clientes c ON c.id=lc.cliente_id
+                WHERE lc.listagem_id=? AND c.codigo_erp='primeiro dia'""", (destino,))
+            con.execute("UPDATE listagens SET arquivada=1 WHERE id=?", (origem,))
+        with patch("database.date", wraps=date) as data:
+            data.today.return_value = hoje
+            self.backend.carregarIndicadores()
+        indicadores = self.backend.indicadoresCompletos
+        self.assertEqual(indicadores["clientesCobradosWhatsApp"], 8)
+        self.assertEqual(indicadores["clientesComPagamentoAposWhatsApp"], 3)
+        self.assertEqual(indicadores["percentualPagamentoAposWhatsApp"], 37.5)
+
     def test_metricas_possuem_contrato_estavel(self):
         esperadas = {"clientesAbertos", "totalClientes", "pagamentosDetectados", "negociacoesAtivas", "cobrancasHoje", "listagens", "atualizadoEm"}
         self.assertEqual(set(self.backend.metricas), esperadas)

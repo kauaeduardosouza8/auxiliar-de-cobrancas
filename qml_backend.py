@@ -1331,6 +1331,7 @@ class InterfaceBackend(QObject):
     def carregarIndicadores(self):
         painel = self.banco.painel_indicadores()
         operacao = self.banco.indicadores()
+        cobrados_whatsapp, pagamentos_apos_whatsapp = self.banco.pagamentos_apos_whatsapp()
         self._indicadores_completos = {
             "clientesAbertos": int(painel["clientes_abertos"]),
             "clientesQuitados": int(painel["clientes_quitados"]),
@@ -1338,6 +1339,11 @@ class InterfaceBackend(QObject):
             "pagamentosDetectados": int(painel["pagamentos_detectados"]),
             "valorPagoMes": self._moeda(painel["valor_pago_mes"]),
             "cobrancasMes": int(operacao["cobrancas_mes"]),
+            "clientesCobradosWhatsApp": cobrados_whatsapp,
+            "clientesComPagamentoAposWhatsApp": pagamentos_apos_whatsapp,
+            "percentualPagamentoAposWhatsApp": (
+                100 * pagamentos_apos_whatsapp / cobrados_whatsapp if cobrados_whatsapp else None
+            ),
             "contatosMes": int(operacao["contatos_mes"]),
             "promessasAbertas": int(operacao["promessas_abertas"]),
             "promessasCumpridas": int(operacao["promessas_cumpridas"]),

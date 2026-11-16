@@ -2864,6 +2864,25 @@ class Banco:
                         )
                       )""")}
 
+    def pagamentos_apos_whatsapp(self, hoje=None):
+        """Conta clientes únicos e considera apenas janelas completas de três dias corridos."""
+        limite_envio = ((hoje or date.today()) - timedelta(days=3)).isoformat()
+        with self.conexao() as con:
+            cobrados, com_pagamento = con.execute("""SELECT COUNT(DISTINCT ce.cliente_id),
+                COUNT(DISTINCT CASE WHEN EXISTS (
+                    SELECT 1 FROM historico_pagamentos hp
+                    LEFT JOIN origens_pagamentos_periodo op ON op.pagamento_id=hp.id
+                    LEFT JOIN periodos_importacoes_pagamentos pp ON pp.id=op.periodo_id
+                    WHERE hp.cliente_id=ce.cliente_id
+                      AND hp.classificacao IN ('detectado','parcial','total')
+                      AND COALESCE(pp.inicio,hp.detectado_em)>=date(ce.enviada_em,'+1 day')
+                      AND COALESCE(pp.fim,hp.detectado_em)<date(ce.enviada_em,'+4 days')
+                ) THEN ce.cliente_id END)
+                FROM cobrancas_enviadas ce
+                WHERE ce.canal='whatsapp' AND ce.tipo_registro='cobranca'
+                  AND ce.enviada_em<?""", (limite_envio,)).fetchone()
+        return cobrados, com_pagamento
+
     def painel_indicadores(self,quantidade_meses=12):
         hoje=date.today(); meses=[]
         for deslocamento in range(quantidade_meses-1,-1,-1):

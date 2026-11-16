@@ -32,6 +32,28 @@ Item {
             MetricCard { Layout.fillWidth: true; compact: root.width < 900 || root.height < 620; value: String(backend.indicadoresCompletos.pagamentosParciais || 0); label: "Pagamentos parciais"; helper: "Classificados" }
             MetricCard { Layout.fillWidth: true; compact: root.width < 900 || root.height < 620; value: backend.indicadoresCompletos.valorPagoMes || "R$ 0,00"; label: "Pago no mês"; helper: "Parcelas confirmadas"; markerColor: backend.cores.success }
         }
+        MetricCard {
+            objectName: "pagamentosAposWhatsAppCard"
+            Layout.fillWidth: true
+            compact: true
+            label: "Pagamentos após cobrança por WhatsApp"
+            helper: "Histórico · 1º ao 3º dia corrido após o envio"
+            value: {
+                const dados = backend.indicadoresCompletos
+                const cobrados = dados.clientesCobradosWhatsApp || 0
+                const comPagamento = dados.clientesComPagamentoAposWhatsApp || 0
+                const percentual = cobrados > 0
+                    ? Number(dados.percentualPagamentoAposWhatsApp).toLocaleString(Qt.locale("pt_BR"), 'f', 1) + "%"
+                    : "—"
+                return comPagamento + " de " + cobrados + " clientes · " + percentual
+            }
+            ToolTip.visible: detalhesWhatsApp.hovered
+            ToolTip.delay: 500
+            ToolTip.text: "Cada cliente é contado uma vez entre os envios confirmados com três dias completos de acompanhamento. "
+                + "A data do pagamento diário, ou todo o intervalo de um relatório consolidado, deve cair do 1º ao 3º dia após algum desses envios. "
+                + "Detecções classificadas como pagamento não realizado são desconsideradas."
+            HoverHandler { id: detalhesWhatsApp }
+        }
         GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true

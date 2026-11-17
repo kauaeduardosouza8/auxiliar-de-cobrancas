@@ -12,6 +12,7 @@ Item {
     property string filtro: ""
     property string filtroCliente: ""
     property bool detalhe: Object.keys(backend.listagemAberta).length > 0
+    readonly property int listagemVisivelId: visible ? (backend.listagemAberta.id || 0) : 0
     property int espacamentoColuna: 8
     property int margemTabela: 12
     property int larguraIndicadores: backend.larguraColuna("listagens_clientes_indicadores", 150)
@@ -156,9 +157,9 @@ Item {
     }).length
     readonly property bool dialogoAberto: novaListagem.visible || confirmarCobranca.visible || confirmarEnvioWhatsApp.visible || confirmarCobrancaManual.visible || confirmarTelefoneInvalido.visible || acompanhamentoListagem.visible || confirmarExcluirListagem.visible || confirmarImportacaoListagem.visible || adicionarCliente.visible || excluirCliente.visible || confirmarRestauracao.visible || confirmarRetiradaSpc.visible
 
+    onListagemVisivelIdChanged: buscaCliente.clear()
     onDetalheChanged: {
         if (!detalhe) root.restaurarOrdemPadraoListagens()
-        filtroCliente = ""
         abaClientes = 0
         vinculoSelecionado = 0
         clienteSelecionadoNome = ""

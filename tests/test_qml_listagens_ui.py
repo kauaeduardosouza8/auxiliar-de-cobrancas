@@ -584,6 +584,35 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self._processar_eventos()
         self.assertTrue(self.tabela.property("activeFocus"))
 
+    def test_pesquisa_limpa_ao_voltar_e_reabrir_listagem(self):
+        self.pesquisa.setProperty("text", "inexistente")
+        self._processar_eventos()
+        self.assertEqual(self.tabela.property("count"), 0)
+
+        QTest.keyClick(self.janela, Qt.Key_Escape)
+        self._processar_eventos()
+        self.assertFalse(self.pagina.property("detalhe"))
+        self.assertEqual(self.pesquisa.property("text"), "")
+
+        self.backend.abrirListagem(self.listagem)
+        self._processar_eventos()
+        self.assertEqual(self.tabela.property("count"), 1)
+
+    def test_pesquisa_limpa_ao_sair_da_pagina_com_listagem_aberta(self):
+        self.pesquisa.setProperty("text", "inexistente")
+        self.backend.abrirListagem(self.listagem)
+        self._processar_eventos()
+        self.assertEqual(self.pesquisa.property("text"), "inexistente")
+
+        self.backend.selecionarPaginaPorChave("clientes")
+        self._processar_eventos()
+        self.assertEqual(self.pesquisa.property("text"), "")
+
+        self.backend.selecionarPaginaPorChave("listagens")
+        self._processar_eventos()
+        self.assertTrue(self.pagina.property("detalhe"))
+        self.assertEqual(self.tabela.property("count"), 1)
+
     def test_delete_na_tabela_abre_exclusao_do_cliente_selecionado(self):
         self.pagina.selecionarAbaClientes(0)
         self._processar_eventos()

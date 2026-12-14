@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/LICENSE
 !/README.md
 !/requirements.txt
 !/requirements-build.txt

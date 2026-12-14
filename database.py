@@ -1,6 +1,7 @@
 """Persistência SQLite do Auxiliar de Cobranças."""
 from __future__ import annotations
 
+import os
 import sqlite3
 import json
 import hashlib
@@ -13,8 +14,6 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from app_paths import caminho_banco, pasta_backups
-
-DB_PADRAO = caminho_banco()
 
 _COBRANCA_OUTRA_LISTAGEM = """
     LEFT JOIN cobrancas_enviadas outra ON outra.id=(
@@ -34,8 +33,10 @@ class Banco:
     PRAZO_CARTA_SPC_DIAS = 25
     MESES_ATRASO_SUGESTAO_CARTA = 4
 
-    def __init__(self, caminho: str | Path = DB_PADRAO, *, criar_se_ausente=False,
-                 backups_em_alteracoes=False):
+    def __init__(self, caminho: str | Path | None = None, *, criar_se_ausente=False,
+                 backups_em_alteracoes=False, ddd_padrao: str | None = None):
+        if caminho is None:
+            caminho = caminho_banco()
         self.caminho = str(Path(caminho).resolve())
         self.backups_em_alteracoes = backups_em_alteracoes
         self._lock_backup = threading.Lock()
@@ -49,6 +50,7 @@ class Banco:
                 tabelas = {r[0] for r in leitura.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not {'clientes', 'listagens', 'listagem_clientes'}.issubset(tabelas):
                     raise ValueError("O arquivo não contém a estrutura do Auxiliar de Cobranças. Confira o banco selecionado.")
+        self._ddd_padrao, self._gravar_ddd_inicial = self._resolver_ddd_inicial(ddd_padrao)
         self._permitir_criacao_inicial = criar_se_ausente
         self._backup_antes_migracao_visibilidade_listagens()
         self._backup_antes_migracao_integracao_lembretes()
@@ -63,6 +65,82 @@ class Banco:
             self.criar_schema()
         finally:
             self._permitir_criacao_inicial = False
+
+    @staticmethod
+    def validar_ddd_padrao(ddd):
+        texto = str(ddd or "").strip()
+        if not texto:
+            return ""
+        if not re.fullmatch(r"[1-9]{2}", texto):
+            raise ValueError("Informe um DDD válido com dois dígitos (11 a 99) ou deixe em branco.")
+        return texto
+
+    @property
+    def ddd_padrao(self):
+        return self._ddd_padrao
+
+    def _resolver_ddd_inicial(self, ddd_explicito):
+        if ddd_explicito is not None:
+            return self.validar_ddd_padrao(ddd_explicito), True
+        origem = Path(self.caminho)
+        if origem.is_file() and origem.stat().st_size > 0:
+            with closing(sqlite3.connect(origem.as_uri() + "?mode=ro", uri=True)) as leitura:
+                tabelas = {r[0] for r in leitura.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if "configuracoes_sistema" in tabelas:
+                    salvo = leitura.execute(
+                        "SELECT valor FROM configuracoes_sistema WHERE chave='ddd_padrao'"
+                    ).fetchone()
+                    if salvo is not None:
+                        return self.validar_ddd_padrao(salvo[0]), False
+                ddd_env = os.environ.get("AUXILIAR_COBRANCAS_DDD_PADRAO", "").strip()
+                if ddd_env:
+                    return self.validar_ddd_padrao(ddd_env), True
+                if "clientes" in tabelas:
+                    colunas = {r[1] for r in leitura.execute("PRAGMA table_info(clientes)")}
+                    campos = [c for c in ("telefone", "telefone_2", "telefone_3") if c in colunas]
+                    if campos:
+                        contagem = {}
+                        total = 0
+                        for linha in leitura.execute(f"SELECT {','.join(campos)} FROM clientes"):
+                            for valor in linha:
+                                digitos = re.sub(r"\D", "", str(valor or ""))
+                                if len(digitos) in (12, 13) and digitos.startswith("55"):
+                                    digitos = digitos[2:]
+                                if (len(digitos) in (10, 11)
+                                        and digitos[0] != "0" and digitos[1] != "0"
+                                        and digitos[2] != "0"):
+                                    codigo = digitos[:2]
+                                    contagem[codigo] = contagem.get(codigo, 0) + 1
+                                    total += 1
+                        if total >= 5:
+                            ddd_predominante, quantidade = max(contagem.items(), key=lambda par: par[1])
+                            if quantidade / total >= 0.8:
+                                return ddd_predominante, True
+            return "", True
+        ddd_env = os.environ.get("AUXILIAR_COBRANCAS_DDD_PADRAO", "").strip()
+        if ddd_env:
+            return self.validar_ddd_padrao(ddd_env), True
+        return "", True
+
+    def definir_ddd_padrao(self, ddd):
+        novo = self.validar_ddd_padrao(ddd)
+        anterior = self._ddd_padrao
+        self._ddd_padrao = novo
+        try:
+            if novo:
+                self._backup_antes_normalizacao_ddd()
+            with self.conexao() as con:
+                con.execute(
+                    """INSERT INTO configuracoes_sistema(chave, valor) VALUES ('ddd_padrao', ?)
+                       ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor""",
+                    (novo,),
+                )
+                if novo:
+                    self._normalizar_telefones_cadastrados(con)
+        except Exception:
+            self._ddd_padrao = anterior
+            raise
+        return self._ddd_padrao
 
     def _backup_antes_controle_liberacoes(self):
         origem = Path(self.caminho)
@@ -213,7 +291,9 @@ class Banco:
             leitura.close()
 
     def _backup_antes_normalizacao_ddd(self):
-        """Preserva o banco antes de completar celulares sem DDD com o código 11."""
+        """Preserva o banco antes de completar telefones sem DDD com o DDD padrão configurado."""
+        if not self._ddd_padrao:
+            return None
         origem = Path(self.caminho)
         if not origem.exists() or origem.stat().st_size == 0:
             return None
@@ -245,7 +325,7 @@ class Banco:
             pasta.mkdir(parents=True, exist_ok=True)
             destino = pasta / (
                 "antes_normalizacao_ddd_"
-                f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+                f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.db"
             )
             copia = sqlite3.connect(destino)
             try:
@@ -312,6 +392,10 @@ class Banco:
     def criar_schema(self):
         with self.conexao() as con:
             con.executescript("""
+            CREATE TABLE IF NOT EXISTS configuracoes_sistema (
+                chave TEXT PRIMARY KEY,
+                valor TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS clientes (
                 id INTEGER PRIMARY KEY, codigo_erp TEXT NOT NULL UNIQUE,
                 nome TEXT NOT NULL, cpf TEXT, telefone TEXT, cidade TEXT
@@ -647,26 +731,40 @@ class Banco:
                 FROM listagem_clientes lc WHERE lc.cobranca_enviada_em IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM cobrancas_enviadas ce
                     WHERE ce.vinculo_id=lc.id AND ce.enviada_em=lc.cobranca_enviada_em)""")
-            telefones = con.execute(
-                """SELECT id,telefone,telefone_2,telefone_3 FROM clientes
-                   WHERE TRIM(COALESCE(telefone,''))<>''
-                      OR TRIM(COALESCE(telefone_2,''))<>''
-                      OR TRIM(COALESCE(telefone_3,''))<>''"""
-            ).fetchall()
-            for cliente_id, telefone, telefone_2, telefone_3 in telefones:
-                normalizados = self.normalizar_telefones(telefone, telefone_2, telefone_3)
-                atuais = tuple(
-                    str(valor or "").strip()
-                    for valor in (telefone, telefone_2, telefone_3)
+            if self._gravar_ddd_inicial:
+                con.execute(
+                    """INSERT INTO configuracoes_sistema(chave, valor) VALUES ('ddd_padrao', ?)
+                       ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor""",
+                    (self._ddd_padrao,),
                 )
-                if normalizados != atuais:
-                    con.execute(
-                        """UPDATE clientes SET telefone=?,telefone_2=?,telefone_3=?
-                           WHERE id=?""",
-                        (*normalizados, cliente_id),
-                    )
+                self._gravar_ddd_inicial = False
+            salvo_ddd = con.execute(
+                "SELECT valor FROM configuracoes_sistema WHERE chave='ddd_padrao'"
+            ).fetchone()
+            self._ddd_padrao = self.validar_ddd_padrao(salvo_ddd[0]) if salvo_ddd else self._ddd_padrao
+            self._normalizar_telefones_cadastrados(con)
             con.executemany("INSERT OR IGNORE INTO motivos_exclusao(nome) VALUES (?)",
                             [("Pagamento",), ("Renegociação",), ("Outro",)])
+
+    def _normalizar_telefones_cadastrados(self, con):
+        telefones = con.execute(
+            """SELECT id,telefone,telefone_2,telefone_3 FROM clientes
+               WHERE TRIM(COALESCE(telefone,''))<>''
+                  OR TRIM(COALESCE(telefone_2,''))<>''
+                  OR TRIM(COALESCE(telefone_3,''))<>''"""
+        ).fetchall()
+        for cliente_id, telefone, telefone_2, telefone_3 in telefones:
+            normalizados = self.normalizar_telefones(telefone, telefone_2, telefone_3)
+            atuais = tuple(
+                str(valor or "").strip()
+                for valor in (telefone, telefone_2, telefone_3)
+            )
+            if normalizados != atuais:
+                con.execute(
+                    """UPDATE clientes SET telefone=?,telefone_2=?,telefone_3=?
+                       WHERE id=?""",
+                    (*normalizados, cliente_id),
+                )
 
     def criar_backup_automatico(self, manter=15):
         """Nova cópia consistente; retém 96 recentes e uma por dia por até manter dias de uso."""
@@ -921,32 +1019,29 @@ class Banco:
     def normalizar_nome_cliente(nome):
         return " ".join(re.sub(r"\*+","",str(nome or "")).split())
 
-    @staticmethod
-    def _normalizar_numero_telefone(telefone):
+    def _normalizar_numero_telefone(self, telefone):
         digitos = re.sub(r"\D", "", str(telefone or ""))
-        if len(digitos) in (8, 9):
-            digitos = f"11{digitos}"
+        if len(digitos) in (8, 9) and self._ddd_padrao:
+            digitos = f"{self._ddd_padrao}{digitos}"
         elif len(digitos) in (12, 13) and digitos.startswith("55"):
             digitos = digitos[2:]
         return digitos
 
-    @classmethod
-    def normalizar_telefones(cls, *telefones):
+    def normalizar_telefones(self, *telefones):
         """Retorna até três números nacionais, somente com dígitos e sem repetição."""
         resultado = []
         for telefone in telefones:
             partes = re.split(r"[/;|,\n]+", str(telefone or ""))
             for parte in partes:
-                numero = cls._normalizar_numero_telefone(parte)
+                numero = self._normalizar_numero_telefone(parte)
                 if numero and numero not in resultado:
                     resultado.append(numero)
                 if len(resultado) == 3:
                     return tuple(resultado)
         return tuple(resultado + [""] * (3 - len(resultado)))
 
-    @classmethod
-    def normalizar_telefone_cliente(cls, telefone):
-        return cls.normalizar_telefones(telefone)[0]
+    def normalizar_telefone_cliente(self, telefone):
+        return self.normalizar_telefones(telefone)[0]
 
     def salvar_cliente(self, codigo, nome, cpf="", telefone="", cidade="", telefone_2="",
                        telefone_3="", _con=None, atualizar_existente=True):
@@ -1021,20 +1116,29 @@ class Banco:
             )
             return True
 
-    @classmethod
-    def telefones_validos_planilha(cls, *telefones):
+    def telefones_validos_planilha(self, *telefones):
         """Filtra marcadores do ERP e retorna somente telefones brasileiros plausíveis."""
         resultado = []
         for telefone in telefones:
             for parte in re.split(r"[/;|,\n]+", str(telefone or "")):
-                numero = cls._normalizar_numero_telefone(parte)
-                ddd_valido = len(numero) >= 2 and numero[0] != "0" and numero[1] != "0"
-                tamanho_valido = (
-                    len(numero) == 10 and numero[2] in "23456789"
-                ) or (
-                    len(numero) == 11 and numero[2] == "9"
-                )
-                if ddd_valido and tamanho_valido and numero not in resultado:
+                numero = self._normalizar_numero_telefone(parte)
+                if len(numero) in (10, 11):
+                    ddd_valido = numero[0] != "0" and numero[1] != "0"
+                    tamanho_valido = (
+                        len(numero) == 10 and numero[2] in "23456789"
+                    ) or (
+                        len(numero) == 11 and numero[2] == "9"
+                    )
+                    valido = ddd_valido and tamanho_valido
+                elif not self._ddd_padrao and len(numero) in (8, 9):
+                    valido = (
+                        len(numero) == 8 and numero[0] in "23456789"
+                    ) or (
+                        len(numero) == 9 and numero[0] == "9"
+                    )
+                else:
+                    valido = False
+                if valido and numero not in resultado:
                     resultado.append(numero)
                 if len(resultado) == 3:
                     return tuple(resultado)

@@ -56,6 +56,7 @@ O botão **Aparência** no rodapé da navegação permite escolher um tema e def
 
 A preferência de modo e cor de destaque do tema **Padrão** é recuperada ao voltar a ele.
 Em **Aparência → Reordenar abas**, selecione uma aba, use **Subir** ou **Descer** e clique em **Salvar**. Para voltar à sequência original, use **Restaurar padrão** e salve.
+Em **Aparência → DDD padrão**, é possível informar opcionalmente um código de área de dois dígitos para completar telefones locais de oito ou nove dígitos cadastrados ou importados sem DDD.
 As cores dos textos são adaptadas ao tema para manter o contraste em painéis, campos, seleções e botões.
 
 Os ícones da navegação usam desenhos vetoriais simples, tamanho e cor padronizados. Quando o menu está recolhido, os ícones permanecem centralizados e exibem tooltips. Os botões da interface possuem transição suave de hover.
@@ -220,7 +221,9 @@ telefone. Quando existir uma coluna `Celular` ou `Celular do Cliente`, ela tem
 prioridade; `Telefone 1`, `Telefone 2`, `Telefone 3`, `Fone` e `WhatsApp` também
 são reconhecidos. Linhas sem código são ignoradas com aviso; arquivos sem as
 colunas obrigatórias apresentam uma mensagem amigável.
-Os telefones são armazenados somente com dígitos, sem repetições. Números de
-oito ou nove dígitos recebem automaticamente o DDD `11`; o código internacional
-`55`, quando informado, é removido do cadastro nacional e reaplicado somente ao
-montar o endereço do WhatsApp.
+Os telefones são armazenados somente com dígitos, sem repetições. Quando um DDD
+padrão está configurado (em **Aparência** ou pela variável de ambiente
+`AUXILIAR_COBRANCAS_DDD_PADRAO`), números de oito ou nove dígitos recebem
+automaticamente esse DDD; o código internacional `55`, quando informado, é
+removido do cadastro nacional e reaplicado somente ao montar o endereço do
+WhatsApp.

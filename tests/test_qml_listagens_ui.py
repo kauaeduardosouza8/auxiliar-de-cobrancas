@@ -40,7 +40,11 @@ class ListagensQmlSelectionTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self._backups_anteriores = os.environ.get("AUXILIAR_COBRANCAS_BACKUPS")
         os.environ["AUXILIAR_COBRANCAS_BACKUPS"] = str(Path(self.tmp.name) / "backups")
-        self.banco = Banco(Path(self.tmp.name) / "qml_listagens_teste.db", criar_se_ausente=True)
+        self.banco = Banco(
+            Path(self.tmp.name) / "qml_listagens_teste.db",
+            criar_se_ausente=True,
+            ddd_padrao="11",
+        )
         cliente_aberto = self.banco.salvar_cliente(
             "SEL-ABERTO", "CLIENTE ABERTO", telefone="11999998888"
         )

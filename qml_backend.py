@@ -45,6 +45,7 @@ class InterfaceBackend(QObject):
     motivosAlterados = Signal()
     mensagemWhatsAppPadraoAlterada = Signal()
     plataformaWhatsAppAlterada = Signal()
+    dddPadraoAlterado = Signal()
 
     MENSAGEM_WHATSAPP_PADRAO = (
         "{saudacao}, {nome}. Tudo bem? Estamos entrando em contato para conversarmos "
@@ -104,12 +105,12 @@ class InterfaceBackend(QObject):
 
     def _indicadores_telefone(self, registro):
         telefones = self._telefones_do_registro(registro)
-        # Anatel: fixos têm oito dígitos e começam com 2, 3, 4 ou 5, após o DDD.
+        # Anatel: fixos têm oito dígitos e começam com 2, 3, 4 ou 5 (com ou sem DDD).
         # É uma identificação pelo formato, sem inferir uso residencial ou WhatsApp.
         return {
             "semTelefone": not bool(telefones),
             "somenteTelefoneFixo": bool(telefones) and all(
-                re.fullmatch(r"[1-9]{2}[2-5][0-9]{7}", telefone) is not None
+                re.fullmatch(r"(?:[1-9]{2})?[2-5][0-9]{7}", telefone) is not None
                 for telefone in telefones
             ),
         }
@@ -620,6 +621,36 @@ class InterfaceBackend(QObject):
     @Property(str, notify=personalizacaoAlterada)
     def densidade(self):
         return self._densidade
+
+    @Property(str, notify=dddPadraoAlterado)
+    def dddPadrao(self):
+        return self.banco.ddd_padrao
+
+    @Slot(str, result=bool)
+    def definirDddPadrao(self, ddd):
+        try:
+            anterior = self.banco.ddd_padrao
+            novo = self.banco.definir_ddd_padrao(ddd)
+            if novo != anterior:
+                self.dddPadraoAlterado.emit()
+                self._recarregar_listagem_aberta()
+                self.atualizarPagamentos()
+                self.buscarClientes(self._ultimo_termo_clientes)
+                if self._cliente_selecionado.get("id"):
+                    self.selecionarCliente(int(self._cliente_selecionado["id"]))
+                if self._operacional_chave:
+                    self.carregarEtapaOperacional(self._operacional_chave)
+                if self._central_aberta and self._central_cliente.get("vinculoId"):
+                    self._carregar_central(int(self._central_cliente["vinculoId"]))
+            resumo = (
+                f"Telefones de 8 ou 9 dígitos usarão o DDD {novo}."
+                if novo else "Nenhum DDD automático será adicionado a telefones sem código de área."
+            )
+            self.mensagem.emit("DDD padrão atualizado", resumo, False)
+            return True
+        except Exception as exc:
+            self.mensagem.emit("DDD padrão inválido", str(exc), True)
+            return False
 
     @Property(int, notify=personalizacaoAlterada)
     def alturaLinha(self):

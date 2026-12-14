@@ -68,8 +68,10 @@ $env:AUXILIAR_COBRANCAS_BACKUPS = Join-Path $PWD '.test-tmp/backups'
 .\.venv\Scripts\python.exe main.pyw --criar-banco
 ```
 
-As variáveis valem para a sessão atual do terminal. As preferências de interface
-são persistidas pelo Qt (`QSettings`).
+As variáveis valem para a sessão atual do terminal. Opcionalmente, defina
+`AUXILIAR_COBRANCAS_DDD_PADRAO` (ou configure o campo correspondente em
+**Aparência**) para completar automaticamente telefones de 8 ou 9 dígitos sem
+código de área. As preferências de interface são persistidas pelo Qt (`QSettings`).
 
 ## Estrutura
 
@@ -88,6 +90,7 @@ tests/                             Regressões de dados, backend e interface
 docs/uso.md                        Guia de operação
 requirements.txt                   Dependências para executar
 requirements-build.txt             Dependências para compilar
+LICENSE                            Licença MIT do projeto
 AuxiliarCobrancas.spec              Configuração do PyInstaller
 compilar_executavel.ps1             Compilação e preservação da instalação
 atualizar_executavel_automatico.ps1  Testes e atualização do executável
@@ -140,3 +143,7 @@ O `.gitignore` usa uma lista explícita dos arquivos publicáveis. Bancos,
 planilhas, backups, executáveis, caches, ambientes virtuais, preferências,
 credenciais e relatórios locais ficam fora do Git. Ao acrescentar um arquivo
 necessário ao projeto, atualize a lista e confira `git status` antes do commit.
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).

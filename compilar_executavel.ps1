@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$ReinstalarDependencias
 )
 
@@ -59,7 +59,7 @@ New-Item -ItemType Directory -Force -Path $backupFonte | Out-Null
 foreach ($arquivo in @(
     "main.pyw", "app_paths.py", "database.py", "backups_automaticos.py", "importers.py", "regras_cobranca.py",
     "qml_backend.py", "whatsapp_chrome.py", "requirements.txt", "requirements-build.txt", "README.md",
-    ".gitignore", ".gitattributes",
+    "LICENSE", ".gitignore", ".gitattributes",
     "AuxiliarCobrancas.spec", "compilar_executavel.ps1",
     "atualizar_executavel_automatico.ps1", "Atualizar executavel.cmd"
 )) {

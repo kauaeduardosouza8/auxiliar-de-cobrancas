@@ -168,6 +168,40 @@ Popup {
                         }
                     }
                 }
+                Rectangle { Layout.fillWidth: true; height: 1; color: backend.cores.border }
+                Text { text: "DDD PADRÃO (TELEFONES SEM DDD)"; color: backend.cores.muted; font.pixelSize: 10; font.weight: Font.Bold }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    TextField {
+                        id: campoDddPadrao
+                        objectName: "campoDddPadrao"
+                        Layout.fillWidth: true
+                        text: backend.dddPadrao
+                        placeholderText: "Ex.: 11 (opcional)"
+                        maximumLength: 2
+                        color: backend.cores.text
+                        placeholderTextColor: backend.cores.muted
+                        Accessible.name: "DDD padrão para telefones sem código de área"
+                        onAccepted: backend.definirDddPadrao(text)
+                        background: Rectangle {
+                            radius: Math.round(8 * backend.escalaCantos)
+                            color: backend.cores.field
+                            border.color: campoDddPadrao.activeFocus ? backend.cores.accent : backend.cores.border
+                        }
+                    }
+                    ModernButton {
+                        objectName: "salvarDddPadraoButton"
+                        text: "Aplicar"
+                        onClicked: backend.definirDddPadrao(campoDddPadrao.text)
+                    }
+                }
+                Connections {
+                    target: backend
+                    function onDddPadraoAlterado() {
+                        campoDddPadrao.text = backend.dddPadrao
+                    }
+                }
             }
         }
         ModernButton {

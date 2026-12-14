@@ -20,7 +20,11 @@ class InterfaceBackendTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self._backups_anteriores = os.environ.get("AUXILIAR_COBRANCAS_BACKUPS")
         os.environ["AUXILIAR_COBRANCAS_BACKUPS"] = str(Path(self.tmp.name) / "backups")
-        self.banco = Banco(Path(self.tmp.name) / "qml_teste.db", criar_se_ausente=True)
+        self.banco = Banco(
+            Path(self.tmp.name) / "qml_teste.db",
+            criar_se_ausente=True,
+            ddd_padrao="11",
+        )
         self.config = QSettings(str(Path(self.tmp.name) / "interface.ini"), QSettings.IniFormat)
         self.backend = InterfaceBackend(self.banco, config=self.config)
 
@@ -574,7 +578,15 @@ class InterfaceBackendTest(unittest.TestCase):
         self.assertEqual(repetido, {"campos_preenchidos": [], "telefones_adicionados": []})
         self.assertEqual(self.banco.cliente(cliente)["nome"], "NOME MANUAL")
 
-    def test_telefone_sem_ddd_recebe_ddd_em_todas_as_rotas_e_na_migracao(self):
+    def test_telefone_sem_ddd_respeita_ddd_padrao_configuravel_e_migracao(self):
+        banco_neutro = Banco(Path(self.tmp.name) / "sem_ddd_padrao.db", criar_se_ausente=True)
+        self.assertEqual(banco_neutro.ddd_padrao, "")
+        sem_ddd = banco_neutro.salvar_cliente("LOCAL-1", "CLIENTE LOCAL", telefone="99999-8888")
+        self.assertEqual(banco_neutro.cliente(sem_ddd)["telefone"], "999998888")
+        banco_neutro.definir_ddd_padrao("21")
+        self.assertEqual(banco_neutro.ddd_padrao, "21")
+        self.assertEqual(banco_neutro.cliente(sem_ddd)["telefone"], "21999998888")
+
         cliente = self.banco.salvar_cliente(
             "DDD-NOVO", "CLIENTE NOVO", telefone="99999-8888"
         )
@@ -611,7 +623,11 @@ class InterfaceBackendTest(unittest.TestCase):
         backups = list((Path(self.tmp.name) / "manuais").glob(
             "antes_normalizacao_ddd_*.db"
         ))
-        self.assertEqual(len(backups), 1)
+        self.assertGreaterEqual(len(backups), 1)
+
+        self.assertFalse(self.backend.definirDddPadrao("05"))
+        self.assertTrue(self.backend.definirDddPadrao("31"))
+        self.assertEqual(self.backend.dddPadrao, "31")
 
     def test_planilha_prioriza_celular_e_importa_tres_telefones_sem_repeticao(self):
         listagem = self.banco.criar_listagem("Três telefones", "2026-08-01")

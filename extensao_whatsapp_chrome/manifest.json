@@ -6,7 +6,7 @@
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtJmNUm5efhGoCT/QV0JXNz/wFcPNVpHahAIkJ5bm9FxQm40hTjM/TYkr6srTrIr9apqV0HjDCf6Qs7n7G+MHEGU0Jb7csFXy0ujvXbhVFrZEWDbi/zKnkpIsYWdt4ITqj7+BvRxT6qNp/2vfHICda5k7yNunvkUo2z9+YiX3KpomwJ7mtUqiAoKXoXI0EEKNNiPCSVlL9ASSilo1Fmh/PnlIAL1RYea6jS3lostSJ6TPnx+3wqZ59n69onqxGr91YfeOId4uUFWiluOzMr+1dIsYZ6owWJV80gP73NaMvTsa6i2Z59TlmYUl0l7xsp+pW3X7ZUW9/JOGuEV3dVP5yQIDAQAB",
   "permissions": ["alarms", "storage"],
-  "host_permissions": ["https://web.whatsapp.com/*", "http://127.0.0.1/*"],
+  "host_permissions": ["https://web.whatsapp.com/*"],
   "background": { "service_worker": "background.js" },
   "action": { "default_popup": "conectar.html" },
   "content_security_policy": {

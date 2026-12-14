@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$Forcar,
     [switch]$ReinstalarDependencias,
     [switch]$RegistrarEstadoAtual
@@ -16,7 +16,7 @@ function Obter-ArquivosFonte {
     $arquivosRaiz = @(
         "main.pyw", "app_paths.py", "database.py", "backups_automaticos.py", "importers.py",
         "regras_cobranca.py", "qml_backend.py", "whatsapp_chrome.py", "requirements.txt", "requirements-build.txt",
-        "AuxiliarCobrancas.spec", "compilar_executavel.ps1",
+        "LICENSE", "AuxiliarCobrancas.spec", "compilar_executavel.ps1",
         "atualizar_executavel_automatico.ps1"
     )
     $resultado = foreach ($nome in $arquivosRaiz) {
@@ -109,14 +109,25 @@ if (-not (Test-Path -LiteralPath $python)) {
 Write-Host "Alterações no código-fonte detectadas." -ForegroundColor Cyan
 Write-Host "Executando testes antes de atualizar o programa..."
 $plataformaAnterior = $env:QT_QPA_PLATFORM
+$dadosAnteriores = $env:AUXILIAR_COBRANCAS_DADOS
+$backupsAnteriores = $env:AUXILIAR_COBRANCAS_BACKUPS
+$temporarioTestes = Join-Path $raiz ".test-tmp\atualizador-auto"
+New-Item -ItemType Directory -Force -Path (Join-Path $temporarioTestes "dados"), (Join-Path $temporarioTestes "backups") | Out-Null
 try {
     $env:QT_QPA_PLATFORM = "offscreen"
+    $env:AUXILIAR_COBRANCAS_DADOS = Join-Path $temporarioTestes "dados"
+    $env:AUXILIAR_COBRANCAS_BACKUPS = Join-Path $temporarioTestes "backups"
     & $python -m unittest discover -s (Join-Path $raiz "tests") -v
     if ($LASTEXITCODE -ne 0) {
         throw "Os testes falharam. O executável instalado não foi alterado."
     }
 } finally {
     $env:QT_QPA_PLATFORM = $plataformaAnterior
+    $env:AUXILIAR_COBRANCAS_DADOS = $dadosAnteriores
+    $env:AUXILIAR_COBRANCAS_BACKUPS = $backupsAnteriores
+    if (Test-Path -LiteralPath $temporarioTestes) {
+        Remove-Item -LiteralPath $temporarioTestes -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
 $argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $compilador)
